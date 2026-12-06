@@ -1,17 +1,17 @@
 /*
  Navicat Premium Data Transfer
 
- Source Server         : localhost
+ Source Server         : 120.26.2.254
  Source Server Type    : MySQL
- Source Server Version : 80040
- Source Host           : localhost:3306
+ Source Server Version : 80411
+ Source Host           : 120.26.2.254:3306
  Source Schema         : fl_task_tp
 
  Target Server Type    : MySQL
- Target Server Version : 80040
+ Target Server Version : 80411
  File Encoding         : 65001
 
- Date: 06/12/2026 21:08:47
+ Date: 06/12/2026 23:23:48
 */
 
 SET NAMES utf8mb4;
@@ -26,9 +26,12 @@ CREATE TABLE `task_definition`  (
   `task_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '任务名称',
   `task_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '任务类型',
   `handler` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '任务处理类',
+  `scheduler_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `cron_expression` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT 'Cron表达式',
   `status` tinyint(0) UNSIGNED NOT NULL DEFAULT 1 COMMENT '任务状态：0禁用，1启用',
   `priority` int(0) NOT NULL DEFAULT 0 COMMENT '优先级，数值越大优先级越高',
+  `instance_config` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '服务实例配置-格式ip:port',
+  `service` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '服务名称',
   `timeout_seconds` int(0) UNSIGNED NOT NULL DEFAULT 300 COMMENT '超时时间，单位秒',
   `retry_count` int(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '最大重试次数',
   `retry_interval_seconds` int(0) UNSIGNED NOT NULL DEFAULT 30 COMMENT '重试间隔，单位秒',
@@ -65,28 +68,27 @@ CREATE TABLE `task_execution`  (
   `scheduled_at` datetime(3) NULL DEFAULT NULL COMMENT '计划触发时间',
   `start_time` datetime(3) NULL DEFAULT NULL COMMENT '开始时间',
   `end_time` datetime(3) NULL DEFAULT NULL COMMENT '结束时间',
-  `duration_ms` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '执行耗时，单位毫秒',
+  `duration_msg` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '执行耗时，单位毫秒',
   `duration_res` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '执行结果',
   `status` tinyint(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '执行状态：0成功，1失败，2超时',
   `retry_count` int(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '当前重试次数',
-  `request_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '请求ID',
   `trace_id` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '链路追踪ID',
   `error_code` int(0) NULL DEFAULT NULL COMMENT '错误码',
   `error_message` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '错误信息',
-  `result_summary` varchar(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '结果摘要',
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
-  `updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_task_execution_task_start`(`task_id`, `start_time`) USING BTREE,
   INDEX `idx_task_execution_group_start`(`group_id`, `start_time`) USING BTREE,
   INDEX `idx_task_execution_status_start`(`status`, `start_time`) USING BTREE,
-  INDEX `idx_task_execution_service_instance`(`service_name`, `instance_id`) USING BTREE,
-  INDEX `idx_task_execution_request_id`(`request_id`) USING BTREE
+  INDEX `idx_task_execution_service_instance`(`service_name`, `instance_id`) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '任务执行信息' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of task_execution
 -- ----------------------------
+INSERT INTO `task_execution` VALUES (2128725660466622466, 'SPRINGSCHEDULED', NULL, 'com.guilu.instance.InstanceManager#scanInstance', 'UserApplication', 'UserApplication@169.254.115.3:10060', 'spring scheduled', NULL, '2026-12-04 13:38:30.001', '2026-12-04 13:38:30.035', 34, '', 0, 0, NULL, NULL, NULL, '2026-12-04 13:38:40.619');
+INSERT INTO `task_execution` VALUES (2128725865693917186, 'SPRINGSCHEDULED', NULL, 'com.guilu.instance.InstanceManager#scanInstance', 'UserApplication', 'UserApplication@169.254.115.3:10010', 'spring scheduled', NULL, '2026-12-04 13:39:30.002', '2026-12-04 13:39:30.041', 39, '', 0, 0, NULL, NULL, NULL, '2026-12-04 13:39:29.517');
+INSERT INTO `task_execution` VALUES (2129591571590238210, 'SPRINGSCHEDULED', NULL, 'com.guilu.instance.InstanceManager#scanInstance', 'UserApplication', 'UserApplication@169.254.115.3:10010', 'spring scheduled', NULL, '2026-12-06 22:59:30.001', '2026-12-06 22:59:30.036', 34, '', 0, 0, NULL, NULL, NULL, '2026-12-06 22:59:31.351');
 
 -- ----------------------------
 -- Table structure for task_group

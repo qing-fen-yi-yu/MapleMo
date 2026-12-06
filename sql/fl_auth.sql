@@ -1,17 +1,17 @@
 /*
  Navicat Premium Data Transfer
 
- Source Server         : localhost
+ Source Server         : 120.26.2.254
  Source Server Type    : MySQL
- Source Server Version : 80040
- Source Host           : localhost:3306
+ Source Server Version : 80411
+ Source Host           : 120.26.2.254:3306
  Source Schema         : fl_auth
 
  Target Server Type    : MySQL
- Target Server Version : 80040
+ Target Server Version : 80411
  File Encoding         : 65001
 
- Date: 06/12/2026 21:08:55
+ Date: 06/12/2026 23:23:39
 */
 
 SET NAMES utf8mb4;
@@ -44,13 +44,13 @@ CREATE TABLE `sys_menu`  (
 -- ----------------------------
 -- Records of sys_menu
 -- ----------------------------
-INSERT INTO `sys_menu` VALUES (2108231305419702274, 0, 3, 'RBAC *:/maple/user/me', NULL, NULL, '*:/maple/user/me', NULL, 1, 0, 1, '2026-10-09 00:21:26.921', '2026-10-09 00:21:26.921', 0);
-INSERT INTO `sys_menu` VALUES (2108231305419702277, 0, 3, 'RBAC *:/maple/user/update/myInfo', NULL, NULL, '*:/maple/user/update/myInfo', NULL, 2, 0, 1, '2026-10-09 00:21:26.923', '2026-10-09 00:21:26.923', 0);
-INSERT INTO `sys_menu` VALUES (2108231305419702280, 0, 3, 'RBAC *:/maple/user/password', NULL, NULL, '*:/maple/user/password', NULL, 3, 0, 1, '2026-10-09 00:21:26.925', '2026-10-09 00:21:26.925', 0);
-INSERT INTO `sys_menu` VALUES (2108231305478422530, 0, 3, 'RBAC *:/maple/menu/get/byRole', NULL, NULL, '*:/maple/menu/get/byRole', NULL, 4, 0, 1, '2026-10-09 00:21:26.927', '2026-10-09 00:21:26.927', 0);
-INSERT INTO `sys_menu` VALUES (2108231305478422533, 0, 3, 'RBAC *:/maple/user/**', NULL, NULL, '*:/maple/user/**', NULL, 5, 0, 1, '2026-10-09 00:21:26.929', '2026-10-09 00:21:26.929', 0);
-INSERT INTO `sys_menu` VALUES (2108231305478422535, 0, 3, 'RBAC *:/maple/role/**', NULL, NULL, '*:/maple/role/**', NULL, 6, 0, 1, '2026-10-09 00:21:26.930', '2026-10-09 00:21:26.930', 0);
-INSERT INTO `sys_menu` VALUES (2108231305478422537, 0, 3, 'RBAC *:/maple/userRole/**', NULL, NULL, '*:/maple/userRole/**', NULL, 7, 0, 1, '2026-10-09 00:21:26.931', '2026-10-09 00:21:26.931', 0);
+INSERT INTO `sys_menu` VALUES (2108231305419702274, 0, 3, '当前登录用户', '/maple/user/me', NULL, '*:/maple/user/me', NULL, 1, 0, 1, '2026-10-09 00:21:26.921', '2026-11-21 10:04:00.102', 0);
+INSERT INTO `sys_menu` VALUES (2108231305419702277, 0, 3, '修改本人资料', '/maple/user/update/myInfo', NULL, '*:/maple/user/update/myInfo', NULL, 2, 0, 1, '2026-10-09 00:21:26.923', '2026-11-21 10:04:00.270', 0);
+INSERT INTO `sys_menu` VALUES (2108231305419702280, 0, 3, '修改本人密码', '/maple/user/password', NULL, '*:/maple/user/password', NULL, 3, 0, 1, '2026-10-09 00:21:26.925', '2026-11-21 10:04:00.163', 0);
+INSERT INTO `sys_menu` VALUES (2108231305478422530, 0, 3, '根据角色获取菜单', '/maple/menu/get/byRole', NULL, '*:/maple/menu/get/byRole', NULL, 4, 0, 1, '2026-10-09 00:21:26.927', '2026-11-21 10:04:00.047', 0);
+INSERT INTO `sys_menu` VALUES (2108231305478422533, 0, 3, '用户管理', '/maple/user/**', NULL, '*:/maple/user/**', NULL, 5, 0, 1, '2026-10-09 00:21:26.929', '2026-11-21 10:04:00.391', 0);
+INSERT INTO `sys_menu` VALUES (2108231305478422535, 0, 3, '角色管理', '/maple/role/**', NULL, '*:/maple/role/**', NULL, 6, 0, 1, '2026-10-09 00:21:26.930', '2026-11-21 10:04:00.333', 0);
+INSERT INTO `sys_menu` VALUES (2108231305478422537, 0, 3, '用户角色关联表', '/maple/userRole/**', NULL, '*:/maple/userRole/**', NULL, 7, 0, 1, '2026-10-09 00:21:26.931', '2026-11-21 10:04:00.212', 0);
 
 -- ----------------------------
 -- Table structure for sys_role
@@ -90,7 +90,7 @@ CREATE TABLE `sys_role_menu`  (
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `uk_sys_role_menu`(`role_id`, `menu_id`) USING BTREE,
   INDEX `idx_sys_role_menu_menu`(`menu_id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 2108231305478422538 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '角色-权限关系表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 2108231305478422539 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '角色-权限关系表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of sys_role_menu
