@@ -119,7 +119,7 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
             case BEAN -> beanDispatchMfTask(def);
         };
     }
-
+    //进行Task的初步转换然后交给业务模块获取执行类与方法
     private DispatchMFTask beanDispatchMfTask(TaskDefinition def) {
         String handler = def.getHandler();
         int sep = handler == null ? -1 : handler.indexOf('#');
@@ -127,56 +127,16 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
             throw new TaskException("The handler format must be BeanName'#'Method");
         }
         String beanName = handler.substring(0, sep).trim();
-        String methodName = handler.substring(sep + 1).trim();
-
         String cron = def.getCronExpression();
         if (!CronExpression.isValidExpression(cron)) {
             throw new TaskException("Cron 表达式不合法: " + cron);
         }
-
-        Object bean;
-        try {
-            //todo 此处交给下发者进行执行
-            bean = applicationContext.getBean(beanName);
-        } catch (NoSuchBeanDefinitionException e) {
-            throw new TaskException("无法获取执行Bean: " + beanName, e);
-        }
-
-        // 代理对象上拿不到方法注解，回到目标类上查找
-        Method target = null;
-        for (Method m : AopUtils.getTargetClass(bean).getMethods()) {
-            if (m.getName().equals(methodName) && m.isAnnotationPresent(MFTask.class)) {
-                if (target != null) {
-                    throw new TaskException("存在多个同名的 @MFTask 方法: " + methodName);
-                }
-                target = m;
-            }
-        }
-        if (target == null) {
-            throw new TaskException("不存在该执行方法: " + handler);
-        }
+        String methodName = handler.substring(sep + 1).trim();
         DispatchMFTask task = new DispatchMFTask(
-                beanName, target, String.valueOf(def.getTaskName()),
-                parseArgs(def.getParamsJson(), target), cron, def.getSchedulerType(),applicationContext);
+                beanName, null, String.valueOf(def.getTaskName()),
+                null,def.getParamsJson(), cron, def.getSchedulerType());
         task.setTriggerType(TriggerType.CRON);
+        task.setMethodName(methodName);
         return task;
-    }
-
-    private Object[] parseArgs(String paramsJson, Method method) {
-        Class<?>[] types = method.getParameterTypes();
-        JSONArray array;
-        try {
-            array = StringUtils.isBlank(paramsJson) ? new JSONArray() : JsonUtils.parseArray(paramsJson);
-        } catch (JSONException e) {
-            throw new TaskException("任务参数不是合法的 JSON 数组", e);
-        }
-        if (array.size() != types.length) {
-            throw new TaskException("任务参数个数不匹配: 方法需要 " + types.length + " 个, 实际 " + array.size() + " 个");
-        }
-        Object[] args = new Object[types.length];
-        for (int i = 0; i < types.length; i++) {
-            args[i] = Convert.convert(types[i], array.get(i));
-        }
-        return args;
     }
 }

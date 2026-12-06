@@ -16,15 +16,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 @Slf4j
 @RequiredArgsConstructor
 public class TaskManager {
     private final MfSchedulerManager mfSchedulerManager;
+    private final ConfigurableListableBeanFactory beanFactory;
     private final Map<String, DispatchScheduledTask> scheduleTasks = new ConcurrentHashMap<>();
     private final Map<String, DispatchMFTask> mfTasks = new ConcurrentHashMap<>();
     //取消任务队列
@@ -117,7 +118,13 @@ public class TaskManager {
         }
         Object res = null;
         try {
-            res = task.testTask();
+            Object bean = beanFactory.getBean(task.getBeanName());
+            if (ObjectUtils.isEmpty(bean)) {
+                mfTasks.remove(task.getTaskId()); //移除无效任务
+                log.warn("已移除{}无效任务",task.getTaskId());
+                throw new TaskException("执行类Bean不存在: " + task.getBeanName());
+            }
+            res = task.testTask(bean);
             return TaskExecutionVo.builder()
                     .runRes(res != null ? JsonUtils.parse(res).toJSONString(0) : "")
                     .taskExecutionStatus(TaskExecutionStatus.SUCCESS)
@@ -146,7 +153,8 @@ public class TaskManager {
         }
         try {
             scheduler.scheduleJob(
-                    MfTaskUtils.getJobDetail(task, Map.of(DataKey.MFTASK,task)),
+                    MfTaskUtils.getJobDetail(task, Map.of(
+                            DataKey.MFTASK,task)),
                     MfTaskUtils.createTrigger(new String[]{task.getCron()}, TriggerType.CRON)
             );
             scheduler.start();

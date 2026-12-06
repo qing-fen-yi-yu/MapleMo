@@ -34,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @RequiredArgsConstructor
-public class TaskExecutionLog extends MftaskJob {
+public class TaskExecutionLog {
     private final InstanceManager instanceManager;
     private final TaskClient taskClient;
     private static final DateTimeFormatter FILE_TS =
@@ -210,7 +210,7 @@ public class TaskExecutionLog extends MftaskJob {
                 try {
                     String ts = LocalDateTime.now().format(FILE_TS);            // yyyyMMdd_HHmmss
                     String safeInstanceId = sanitizeFileName(instanceManager.getCurInstanceId());
-                    Path target = Paths.get(writePath + "_" + safeInstanceId + "_" + ts + ".json");
+                    Path target = Paths.get(writePath + "/" + safeInstanceId + "_" + ts + ".json");
                     File file = FileUtil.touch(target.toFile());
                     FileUtil.appendString(
                             JsonUtils.parse(snapshot).toJSONString(4),

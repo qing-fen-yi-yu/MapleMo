@@ -22,14 +22,12 @@ public class MftaskJob implements Job {
     public void execute(JobExecutionContext context) throws JobExecutionException {
         JobDataMap data = context.getMergedJobDataMap();
         Object raw = data.get(DataKey.MFTASK);
-
         if (!(raw instanceof DispatchMFTask mfTask)) {
             throw new JobExecutionException(
                     "JobDataMap 中缺少 DispatchMFTask，key=" + DataKey.MFTASK);
         }
-
+        Object target = mfTask.getTarget();
         Method method = mfTask.getMethod();
-        Object target = mfTask.getRunTaskBean();
         if (target == null) {
             throw new TaskException(
                     "目标 Bean 不存在: beanName=" + mfTask.getBeanName());

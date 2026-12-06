@@ -137,7 +137,7 @@
       "name": "task.dispatch.unrecord.filepath",
       "type": "java.lang.String",
       "description": "如果结束时任务执行记录写入数据库失败，写入的备份文件地址",
-      "defaultValue": "./taskExecutionLog"
+      "defaultValue": "logs/TaskLogs"
     },{
       "name": "task.dispatch.scheduled.taskrecord",
       "type": "java.lang.Boolean",

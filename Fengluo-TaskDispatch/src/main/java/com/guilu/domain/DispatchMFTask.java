@@ -31,7 +31,10 @@ public class DispatchMFTask extends Task{
     @Getter
     private final String beanName;
     @Getter
-    private final Object[] args;
+    @Setter
+    private Object[] args;
+    @Getter
+    private final String paramsJson;   // 调度中心透传的原始 JSON，不参与解析
     @Getter
     @Setter
     private String schedulerType;
@@ -49,18 +52,20 @@ public class DispatchMFTask extends Task{
     @Setter
     @Getter
     private String cron;
-
-    private final ApplicationContext applicationContext;
-    private TaskManager taskManager;
+    @Setter
+    @Getter
+    private String methodName;
+    @Getter
+    @Setter
+    private Object target;
 
     public DispatchMFTask(String beanName, Method method, String taskId,
-                          Object[] args,String cron,
-                          String schedulerType,
-                          ApplicationContext applicationContext) {
+                          Object[] args, String paramsJson, String cron,
+                          String schedulerType) {
         super(taskId,method);
         this.beanName = beanName;
         this.args = args == null ? new Object[0] : args.clone();
-        this.applicationContext = applicationContext;
+        this.paramsJson = paramsJson;
         this.jobKey = new JobKey(getTaskId());
         this.cron = cron;
         this.group = GroupName.DEFAULT; //默认为Bean
@@ -78,26 +83,14 @@ public class DispatchMFTask extends Task{
             log.error("{}任务自创建调度器失败",getTaskId());
         }
     }
-    public Object testTask() {
-        if(ObjectUtils.isEmpty(taskManager)){
-            this.taskManager = applicationContext.getBean(TaskManager.class);
-        }
-        Object bean = applicationContext.getBean(beanName);
-        if(ObjectUtils.isEmpty(bean)){
-            boolean removeRes = taskManager.removeMFTaskByName(getTaskId());
-            if (!removeRes) {
-                log.error("无效调度任务移除失败");
-            }
-            throw new TaskException("执行类Bean不存在");
-        }
+    public Object testTask(Object bean) {
         try {
             Method invocable = AopUtils.selectInvocableMethod(getMethod(), bean.getClass());
             ReflectionUtils.makeAccessible(invocable);
-            return invocable.invoke(bean, args.clone());
+            return invocable.invoke(bean, getArgs().clone());
         } catch (InvocationTargetException | IllegalAccessException e) {
             log.error("测试任务执行业务异常 taskId={}, target={}#{}",
-                    getTaskId(), getMethod().getDeclaringClass().getSimpleName(), getMethod().getName(),
-                    e);
+                    getTaskId(), getMethod().getDeclaringClass().getSimpleName(), getMethod().getName(), e);
         }
         return null;
     }
@@ -119,9 +112,6 @@ public class DispatchMFTask extends Task{
             log.error("取消 Quartz 任务失败 taskId={}", getTaskId(), e);
         }
         return false;
-    }
-    public Object getRunTaskBean(){
-        return applicationContext.getBean(beanName);
     }
     public void toWriteExecutionLog(DispatchMFTask task, Object handler, Method method, Object invokeRes,
                                     Throwable throwable, LocalDateTime start, LocalDateTime end) {
