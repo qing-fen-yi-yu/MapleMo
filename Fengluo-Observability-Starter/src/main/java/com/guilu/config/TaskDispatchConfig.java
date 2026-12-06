@@ -40,12 +40,12 @@ public class TaskDispatchConfig {
     }
     @Bean
     @Conditional(TaskDispatchTypeCondition.MFTask.class)
-    public MfTaskRegister mfTaskRegister(ApplicationContext applicationContext, TaskManager taskManager,MfSchedulerManager mfSchedulerManager) {
+    public static MfTaskRegister mfTaskRegister(ApplicationContext applicationContext, TaskManager taskManager,MfSchedulerManager mfSchedulerManager) {
         return new MfTaskRegister(taskManager,applicationContext,mfSchedulerManager);
     }
     @Bean
     @Conditional(TaskDispatchTypeCondition.SpringScheduled.class)
-    public ScheduledTaskRegister scheduledTaskRegister(
+    public static ScheduledTaskRegister scheduledTaskRegister(
             ScheduledAnnotationBeanPostProcessor annotationBeanPostProcessor,
             TaskManager taskManager,
             TaskDispatchProperties holder) {
@@ -56,11 +56,11 @@ public class TaskDispatchConfig {
         return new MfSchedulerManager(new ConcurrentHashMap<>(taskDispatchProperties.getScheduler()));
     }
     @Bean
-    public TaskService taskService(TaskManager taskManager, TaskExecutionLog taskExecutionLog,MfSchedulerManager mfSchedulerManager){
+    public static TaskService taskService(TaskManager taskManager, TaskExecutionLog taskExecutionLog,MfSchedulerManager mfSchedulerManager){
         return new TaskService(taskManager,taskExecutionLog,mfSchedulerManager);
     }
     @Bean
-    public TaskExecutionLog taskExecutionLog(InstanceManager instanceManager, TaskClient taskClient,@Value("${task.dispatch.unrecord.filepath}") String filePath){
+    public TaskExecutionLog taskExecutionLog(InstanceManager instanceManager, TaskClient taskClient,@Value("${task.dispatch.unrecord.filepath:./taskExecutionLog}") String filePath){
         return new TaskExecutionLog(instanceManager,taskClient, Paths.get(FileUtil.mainName(filePath)));
     }
     @Bean

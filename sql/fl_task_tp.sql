@@ -1,17 +1,17 @@
 /*
  Navicat Premium Data Transfer
 
- Source Server         : 120.26.2.254
+ Source Server         : localhost
  Source Server Type    : MySQL
- Source Server Version : 80411
- Source Host           : 120.26.2.254:3306
+ Source Server Version : 80040
+ Source Host           : localhost:3306
  Source Schema         : fl_task_tp
 
  Target Server Type    : MySQL
- Target Server Version : 80411
+ Target Server Version : 80040
  File Encoding         : 65001
 
- Date: 29/11/2026 23:35:08
+ Date: 06/12/2026 21:08:47
 */
 
 SET NAMES utf8mb4;
@@ -83,6 +83,10 @@ CREATE TABLE `task_execution`  (
   INDEX `idx_task_execution_service_instance`(`service_name`, `instance_id`) USING BTREE,
   INDEX `idx_task_execution_request_id`(`request_id`) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '任务执行信息' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Records of task_execution
+-- ----------------------------
 
 -- ----------------------------
 -- Table structure for task_group

@@ -1,17 +1,17 @@
 /*
  Navicat Premium Data Transfer
 
- Source Server         : 120.26.2.254
+ Source Server         : localhost
  Source Server Type    : MySQL
- Source Server Version : 80411
- Source Host           : 120.26.2.254:3306
+ Source Server Version : 80040
+ Source Host           : localhost:3306
  Source Schema         : fl_alert
 
  Target Server Type    : MySQL
- Target Server Version : 80411
+ Target Server Version : 80040
  File Encoding         : 65001
 
- Date: 21/11/2026 09:57:38
+ Date: 06/12/2026 21:09:01
 */
 
 SET NAMES utf8mb4;

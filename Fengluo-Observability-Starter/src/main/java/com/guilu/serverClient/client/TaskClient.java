@@ -28,7 +28,6 @@ public class TaskClient {
     private final WebDispatchClient webDispatchClient;
     private final String prefix;
     private final TaskManager taskManager;
-    private final TaskExecutionLog taskExecutionLog;
 
     public boolean registerTask(DispatchMFTask task,String service,String instanceConfig){
         validInstanceConfig(instanceConfig);
@@ -121,9 +120,6 @@ public class TaskClient {
     }
     public List<TaskExecutionLogRecord> getRecord(String service,String instanceConfig) {
         validInstanceConfig(instanceConfig);
-        if(service.equals(instanceManager.getCurAppName()) && instanceManager.getCurInstanceId().equals(instanceConfig)){
-            return new ArrayList<>(taskExecutionLog.getRecord().values());
-        }
         List<ServiceInstance> instance = instanceManager.getInstance(service, instanceConfig);
         List<CompletableFuture<WebClientResultInfo>> completableFutures =
                 webDispatchClient.postDispatch(instance, null, service, Task.GETLOGRECORD);

@@ -65,8 +65,8 @@ public class ClientConfiguration {
     public static class TaskClientAndPoint{
         @Bean
         public TaskClient taskClient(InstanceManager instanceManager, WebDispatchClient webDispatchClient
-                , @Value("${server.servlet.context-path}") String prefix, TaskManager taskManager, TaskExecutionLog taskExecutionLog) {
-            return new TaskClient(instanceManager,webDispatchClient,prefix,taskManager,taskExecutionLog);
+                , @Value("${server.servlet.context-path}") String prefix, TaskManager taskManager) {
+            return new TaskClient(instanceManager,webDispatchClient,prefix,taskManager);
         }
         @Bean
         public TaskClientRequestPoint taskClientRequestPoint(TaskService taskService){
