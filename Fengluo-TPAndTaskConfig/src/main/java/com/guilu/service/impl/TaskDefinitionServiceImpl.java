@@ -65,13 +65,13 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         return taskClient.runTask(getById(id).getTaskName(), service,instanceId, test);
     }
     @Override
-    public Set<String> getWaitTask(String service,String instanceId) {
+    public List<DispatchMFTask> getWaitTask(String service,String instanceId) {
         return taskClient.getWaitTask(service,instanceId);
     }
 
     @Override
     public List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceId) {
-        Collection<DispatchScheduledTask> values = taskClient.getScheduleTasks(service,instanceId).values();
+        List<DispatchScheduledTask> values = taskClient.getScheduleTasks(service,instanceId);
         List<SpringScheduledTaskDfiVo> taskDfiVos = new ArrayList<>(values.size());
         for(DispatchScheduledTask task : values){
             SpringScheduledTaskDfiVo springScheduledTaskDfiVo = new SpringScheduledTaskDfiVo();
@@ -110,7 +110,6 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         String cronExpression = taskDefinition.getCronExpression();
         return ObjectUtils.isNotEmpty(taskType) && StringUtils.isNotBlank(cronExpression);
     }
-
     private DispatchMFTask toDispatchMfTask(TaskDefinition def) {
         TaskType taskType = def.getTaskType();
         if (taskType == null) {

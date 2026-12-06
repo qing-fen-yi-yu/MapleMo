@@ -10,6 +10,7 @@ public interface ClientConstant {
         String GETWAITTASK = TASK+"/get/wait/tasks";
         String GETSCHEDULEDTASK = TASK+"/get/scheduled/task";
         String REGISTERTASK = TASK+"/register";
+        String GETLOGRECORD = TASK + "/getLogRecord";
     }
     interface Pool{
         String POOL = "pool";

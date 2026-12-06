@@ -3,6 +3,7 @@ package com.guilu.TaskConfig;
 import com.guilu.TaskConfig.TaskLog.TaskExecutionLog;
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.Task;
+import com.guilu.domain.po.Task.TaskExecutionLogRecord;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
 import com.guilu.domain.vo.TaskExecutionVo;
 import com.guilu.enums.TaskStatus;
@@ -81,7 +82,7 @@ public class TaskService {
         }
     }
     public boolean addTask(DispatchMFTask mfTask) {
-        return false;
+        return taskManager.toRegistry(mfTask);
     }
     public Set<String> getWaitTask() {
         return taskManager.getWaitTask().stream().map(Task::getTaskId).collect(Collectors.toSet());
@@ -93,5 +94,8 @@ public class TaskService {
             springScheduledTaskDfiVo.setScheduledTaskName(value.getTaskId());
             return springScheduledTaskDfiVo;
         }).toList();
+    }
+    public List<TaskExecutionLogRecord> getScheduledLogRecord(){
+        return taskExecutionLog.getRecord().values().stream().toList();
     }
 }

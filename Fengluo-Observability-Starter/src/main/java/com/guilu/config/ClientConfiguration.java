@@ -2,6 +2,7 @@ package com.guilu.config;
 
 import com.guilu.DynamicTPConfig.TpConfigUpdater;
 import com.guilu.Manager.updater.PoolUpdater;
+import com.guilu.TaskConfig.TaskLog.TaskExecutionLog;
 import com.guilu.TaskConfig.TaskService;
 import com.guilu.serverClient.RequestPoint.PointInterceptor;
 import com.guilu.serverClient.RequestPoint.PoolClientRequestPoint;
@@ -64,8 +65,8 @@ public class ClientConfiguration {
     public static class TaskClientAndPoint{
         @Bean
         public TaskClient taskClient(InstanceManager instanceManager, WebDispatchClient webDispatchClient
-                ,@Value("${server.servlet.context-path}") String prefix,TaskManager taskManager) {
-            return new TaskClient(instanceManager,webDispatchClient,prefix,taskManager);
+                , @Value("${server.servlet.context-path}") String prefix, TaskManager taskManager, TaskExecutionLog taskExecutionLog) {
+            return new TaskClient(instanceManager,webDispatchClient,prefix,taskManager,taskExecutionLog);
         }
         @Bean
         public TaskClientRequestPoint taskClientRequestPoint(TaskService taskService){

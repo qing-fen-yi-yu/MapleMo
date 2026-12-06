@@ -32,8 +32,8 @@ public class TaskExecutionServiceImpl extends ServiceImpl<TaskExecutionMapper, T
     private final QueryCreateUtils<TaskExecution> queryCreateUtils = new QueryCreateUtils<>();
 
     @Override
-    public List<TaskExecution> getRecentTaskExecRecord(Map<String, TaskExecutionLogRecord> recordMap) {
-        List<TaskExecutionRecord> list = recordMap.values()
+    public List<TaskExecution> getRecentTaskExecRecord(List<TaskExecutionLogRecord> records) {
+        List<TaskExecutionRecord> list = records
                 .stream().map(TaskExecutionLogRecord::getTaskExecution)
                 .toList();
         return BeanUtils.copyList(list,TaskExecution.class);

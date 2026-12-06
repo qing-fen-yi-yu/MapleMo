@@ -19,7 +19,7 @@ import java.util.Map;
  */
 public interface ITaskExecutionService extends IService<TaskExecution> {
 
-    List<TaskExecution> getRecentTaskExecRecord(Map<String, TaskExecutionLogRecord> recordMap);
+    List<TaskExecution> getRecentTaskExecRecord(List<TaskExecutionLogRecord> records);
 
     Page<TaskExecution> pageQueryExecution(TaskExecutionQueryDto queryDto);
 }

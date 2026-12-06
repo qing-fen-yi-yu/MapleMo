@@ -2,6 +2,7 @@ package com.guilu.serverClient.RequestPoint;
 
 import com.guilu.TaskConfig.TaskService;
 import com.guilu.domain.DispatchMFTask;
+import com.guilu.domain.po.Task.TaskExecutionLogRecord;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
 import com.guilu.domain.vo.TaskExecutionVo;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,5 +44,9 @@ public class TaskClientRequestPoint {
     @PostMapping(Task.GETSCHEDULEDTASK)
     public List<SpringScheduledTaskDfiVo> getScheduledTask(){
         return taskService.getScheduledTask();
+    }
+    @PostMapping(Task.GETLOGRECORD)
+    public List<TaskExecutionLogRecord> getLogRecord(){
+        return taskService.getScheduledLogRecord();
     }
 }

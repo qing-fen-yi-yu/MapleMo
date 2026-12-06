@@ -60,11 +60,11 @@ public class TaskDispatchConfig {
         return new TaskService(taskManager,taskExecutionLog,mfSchedulerManager);
     }
     @Bean
-    public TaskExecutionLog taskExecutionLog(InstanceManager instanceManager, TaskClient taskClient,@Value("task.dispatch.unrecord.filepath") String filePath){
+    public TaskExecutionLog taskExecutionLog(InstanceManager instanceManager, TaskClient taskClient,@Value("${task.dispatch.unrecord.filepath}") String filePath){
         return new TaskExecutionLog(instanceManager,taskClient, Paths.get(FileUtil.mainName(filePath)));
     }
     @Bean
-    @ConditionalOnProperty(prefix = "task.dispatch",name = ".scheduled.taskrecord",havingValue = "true")
+    @ConditionalOnProperty(prefix = "task.dispatch",name = "scheduled.taskrecord",havingValue = "true")
     public ScheduledTaskLogPublisher scheduledTaskLogPublisher(){
         return new ScheduledTaskLogPublisher();
     }

@@ -1,6 +1,7 @@
 package com.guilu.controller.Task;
 
 
+import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.Result;
 import com.guilu.domain.po.TaskDefinition;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
@@ -55,9 +56,9 @@ public class TaskDefinitionController {
     public Result<Boolean> cancelTaskByName(@RequestParam String taskId,@RequestParam String service,@RequestParam String instanceConfig){
         return Result.success(taskDefinitionService.cancelTaskByName(taskId,service,instanceConfig));
     }
-    @GetMapping("获取当前等待运行的任务")
+    @ApiOperation("获取当前等待运行的任务")
     @PostMapping("/get/wait/task")
-    public Result<Set<String>> getWaitTask(@RequestParam String service,@RequestParam String instanceId){
+    public Result<List<DispatchMFTask>> getWaitTask(@RequestParam String service, @RequestParam String instanceId){
         return Result.success(taskDefinitionService.getWaitTask(service,instanceId));
     }
     @GetMapping("/get/scheduled/task")

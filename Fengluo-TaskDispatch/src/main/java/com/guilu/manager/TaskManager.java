@@ -155,13 +155,13 @@ public class TaskManager {
             throw new TaskException("任务执行失败",e);
         }
     }
-    public Set<DispatchMFTask> getWaitTask(){
+    public List<DispatchMFTask> getWaitTask(){
         return getMfTasks().values().stream().filter((task) ->{
             try {
                 return task.getScheduler() == null || !task.getScheduler().isStarted();
             } catch (SchedulerException e) {
                 throw new RuntimeException(e);
             }
-        }).collect(Collectors.toSet());
+        }).toList();
     }
 }
