@@ -1,11 +1,6 @@
 package com.guilu.service.impl;
 
-import cn.hutool.core.convert.Convert;
-import cn.hutool.json.JSONArray;
-import cn.hutool.json.JSONException;
-import com.guilu.annotation.MFTask;
 import com.guilu.domain.DispatchMFTask;
-import com.guilu.domain.DispatchScheduledTask;
 import com.guilu.domain.dto.task.TaskRegisterRequest;
 import com.guilu.domain.po.TaskDefinition;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
@@ -19,18 +14,13 @@ import com.guilu.service.ITaskDefinitionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.guilu.service.ITaskGroupRelationService;
 import com.guilu.service.ITaskGroupService;
-import com.guilu.utils.JsonUtils;
 import com.guilu.utils.ObjectUtils;
 import com.guilu.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
 import org.quartz.*;
-import org.springframework.aop.support.AopUtils;
-import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.io.Serializable;
-import java.lang.reflect.Method;
 import java.util.*;
 
 /**
@@ -46,24 +36,18 @@ import java.util.*;
 public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper, TaskDefinition> implements ITaskDefinitionService {
     private final ITaskGroupRelationService relationService;
     private final ITaskGroupService taskGroupService;
-    private final ApplicationContext applicationContext;
     private final TaskClient taskClient;
 
     @Override
     public void addTaskDefinition(TaskDefinition taskDefinition) {
         if(validTaskDefinitionData(taskDefinition)) {
             super.save(taskDefinition);
-            DispatchMFTask dispatchMfTask = toDispatchMfTask(taskDefinition);
-            boolean registry = taskClient.registerTask(toConvertTaskRegisterRequest(dispatchMfTask),
+            boolean registry = taskClient.registerTask(toConvertTaskRegisterRequest(taskDefinition),
                     taskDefinition.getService(),taskDefinition.getInstanceConfig());
             if(!registry){
                 throw new TaskException("任务注册失败");
             }
         }
-    }
-    private TaskRegisterRequest toConvertTaskRegisterRequest(DispatchMFTask dispatchMFTask){
-        //todo
-        return null;
     }
     @Override
     public List<TaskExecutionVo> runTask(Long id, String instanceId,String service, Boolean test) {
@@ -102,6 +86,7 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         return true;
     }
 
+
     private boolean validTaskDefinitionData(TaskDefinition taskDefinition){
         TaskType taskType = taskDefinition.getTaskType();
         String cronExpression = taskDefinition.getCronExpression();
@@ -135,5 +120,24 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         task.setTriggerType(TriggerType.CRON);
         task.setMethodName(methodName);
         return task;
+    }
+    //任务注册请求转换器
+    private TaskRegisterRequest toConvertTaskRegisterRequest(DispatchMFTask dispatchMFTask){
+        TaskRegisterRequest taskRegisterRequest = new TaskRegisterRequest();
+        taskRegisterRequest.setTaskId(dispatchMFTask.getTaskId());
+        taskRegisterRequest.setCron(dispatchMFTask.getCron());
+        taskRegisterRequest.setHandler(dispatchMFTask.getBeanName()+"#"+dispatchMFTask.getMethodName());
+        taskRegisterRequest.setSchedulerType(dispatchMFTask.getSchedulerType());
+        taskRegisterRequest.setParamsJson(dispatchMFTask.getParamsJson());
+        return taskRegisterRequest;
+    }
+    private TaskRegisterRequest toConvertTaskRegisterRequest(TaskDefinition taskDefinition){
+        TaskRegisterRequest taskRegisterRequest = new TaskRegisterRequest();
+        taskRegisterRequest.setTaskId(taskDefinition.getTaskName());
+        taskRegisterRequest.setCron(taskRegisterRequest.getCron());
+        taskRegisterRequest.setHandler(taskDefinition.getHandler());
+        taskRegisterRequest.setSchedulerType(taskDefinition.getSchedulerType());
+        taskRegisterRequest.setParamsJson(taskDefinition.getParamsJson());
+        return taskRegisterRequest;
     }
 }

@@ -19,7 +19,7 @@ import java.util.Map;
 /**
  * Quartz 构建工具。
  * <p>
- * 这里只负责构建 JobDetail / Trigger，不再持有静态 {@code SchedulerFactory}：
+ * 这里只负责构建 JobDetail / Trigger
  * 调度器统一由 {@code MfSchedulerManager} 创建和管理。
  */
 @Slf4j

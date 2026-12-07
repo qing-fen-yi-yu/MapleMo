@@ -47,7 +47,7 @@ public class TaskDefinition implements Serializable {
     private TaskType taskType;
 
     /**
-     * 任务处理器标识
+     * 任务处理器标识以beanName#methodName
      */
     @TableField("handler")
     private String handler;
