@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import java.time.LocalDateTime;
 import java.io.Serializable;
 import com.guilu.enums.TaskExecutionStatus;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 /**
  * <p>
@@ -19,7 +21,11 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = false)
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class TaskExecutionRecord implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private Long id;
     private String taskId;
@@ -31,7 +37,7 @@ public class TaskExecutionRecord implements Serializable {
     private LocalDateTime scheduledAt;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
-    private Long durationMsg;
+    private Long durationMs;
     private String durationRes;
     private TaskExecutionStatus status;
     private Integer retryCount;

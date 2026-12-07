@@ -3,18 +3,12 @@ package com.guilu.manager.Register;
 import com.guilu.annotation.MFTask;
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.Task;
-import com.guilu.enums.TaskStatus;
 import com.guilu.enums.TriggerType;
-import com.guilu.manager.MfSchedulerManager;
 import com.guilu.manager.TaskManager;
-import com.guilu.quartz.constants.DataKey;
-import com.guilu.quartz.MfTaskUtils;
-import com.guilu.quartz.constants.GroupName;
 import com.guilu.utils.ObjectUtils;
 import com.guilu.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.quartz.*;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -23,87 +17,56 @@ import org.springframework.context.event.EventListener;
 import org.springframework.lang.NonNull;
 
 import java.lang.reflect.Method;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @Slf4j
 @RequiredArgsConstructor
 public class MfTaskRegister extends AbstractTaskRegister implements BeanPostProcessor {
-    Set<Scheduler> startupTask = ConcurrentHashMap.newKeySet();
+
+    private final List<DispatchMFTask> startupTasks = new CopyOnWriteArrayList<>();
     private final TaskManager taskManager;
-    private final MfSchedulerManager mfSchedulerManager;
+
     @Override
     public Object postProcessAfterInitialization(@NonNull Object bean, @NonNull String beanName) throws BeansException {
         Class<?> beanClass = AopUtils.getTargetClass(bean);
         Method[] methods = findMethodByAnno(beanClass, MFTask.class);
-        for(Method method : methods){
+        for (Method method : methods) {
             MFTask annotation = method.getAnnotation(MFTask.class);
-            if(!ObjectUtils.isEmpty(annotation)){
+            if (!ObjectUtils.isEmpty(annotation)) {
                 validMethodToRegis(method);
-                String taskId = createTaskId(beanName, method,annotation.name(),annotation.value());
-                DispatchMFTask dispatchMFTask = new DispatchMFTask(beanName,method,taskId,null,"",
-                        annotation.cron(),annotation.schedulerType());
-                //添加任务扩展信息
+                String taskId = createTaskId(beanName, method, annotation.name(), annotation.value());
+                DispatchMFTask dispatchMFTask = new DispatchMFTask(beanName, method, taskId, null, "",
+                        annotation.cron(), annotation.schedulerType());
                 dispatchMFTask.setMethodName(method.getName());
                 dispatchMFTask.setTarget(bean);
-                if(annotation.startup() && !StringUtils.isBlank(annotation.cron())){
-                    if(dispatchMFTask.getArgs() != null){
-                        log.error("立即启动任务禁止添加参数");
+                if (annotation.startup() && !StringUtils.isBlank(annotation.cron())) {
+                    // 构造器不再有调度副作用；startup 任务在容器就绪后统一走 schedule 入口
+                    if (method.getParameterCount() > 0) {
+                        log.error("立即启动任务禁止添加参数: taskId={}", taskId);
                     } else {
-                        toAddStartupTask(dispatchMFTask,annotation,taskId);
+                        dispatchMFTask.setTriggerType(TriggerType.CRON);
+                        startupTasks.add(dispatchMFTask);
                     }
                 }
-                if(!register(dispatchMFTask)){
-                    log.error("{taskId}注册失败");
+                if (!register(dispatchMFTask)) {
+                    log.error("{}注册失败", taskId);
                 }
             }
         }
         return bean;
     }
 
-    private void toAddStartupTask(DispatchMFTask dispatchMFTask,MFTask annotation,String taskId){
-        // 需要进行立即启动的任务
-        try {
-            Scheduler schedulerByCron = dispatchMFTask.getScheduler();
-            // 执行器为空则进行二次构建执行器
-            if(schedulerByCron == null){
-                Map<String, Scheduler> schedulerMap = mfSchedulerManager.get(annotation.schedulerType());
-                schedulerByCron = mfSchedulerManager.getSchedulerByMap(schedulerMap);
-                schedulerByCron.scheduleJob(
-                        MfTaskUtils.getJobDetail(dispatchMFTask, Map.of(DataKey.MFTASK,dispatchMFTask)),
-                        MfTaskUtils.createTrigger(new String[]{dispatchMFTask.getCron()},TriggerType.CRON)
-                );
-                String schedulerName = mfSchedulerManager.getSchedulerNameByMap(schedulerMap);
-                if(!annotation.schedulerType().equals(schedulerName)){
-                    dispatchMFTask.setSchedulerType(schedulerName);
-                }
-            }
-            if(ObjectUtils.isNotEmpty(schedulerByCron)){
-                startupTask.add(schedulerByCron);
-                dispatchMFTask.setQuartzSchedule(schedulerByCron,new JobKey(taskId, GroupName.DEFAULT));
-                dispatchMFTask.setTaskStatus(TaskStatus.Started);
-                dispatchMFTask.setTriggerType(TriggerType.CRON);
-            } else {
-                log.error("任务执行失败");
-            }
-        } catch (SchedulerException e) {
-            log.error(e.getMessage(),e);
-        }
-    }
     @EventListener(ApplicationReadyEvent.class)
     public void toStart() {
-        for (Scheduler s : startupTask) {
+        for (DispatchMFTask task : startupTasks) {
             try {
-                if (!s.isStarted()) {
-                    s.start();
-                    startupTask.remove(s);
-                }
-            } catch (SchedulerException e) {
-                log.error("{}初始化任务调度失败",s,e);
+                taskManager.schedule(task);
+            } catch (Exception e) {
+                log.error("启动任务失败: taskId={}", task.getTaskId(), e);
             }
         }
-        startupTask.clear();
+        startupTasks.clear();
     }
     @Override
     public boolean register(Task task) {

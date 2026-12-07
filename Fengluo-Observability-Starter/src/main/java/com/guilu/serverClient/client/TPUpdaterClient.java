@@ -24,11 +24,10 @@ import com.guilu.Constants.ClientConstant.Pool;
 public class TPUpdaterClient implements TPUpdater {
     private final InstanceManager instanceManager;
     private final WebDispatchClient webDispatchClient;
-    private final String prefix;
-    public TPUpdaterClient(InstanceManager instanceManager,  WebDispatchClient webDispatchClient, String prefix) {
+
+    public TPUpdaterClient(InstanceManager instanceManager,  WebDispatchClient webDispatchClient) {
         this.instanceManager = instanceManager;
         this.webDispatchClient = webDispatchClient;
-        this.prefix = prefix;
     }
     //接收线程池配置
     @Override
@@ -39,7 +38,7 @@ public class TPUpdaterClient implements TPUpdater {
             Integer port = poolConfig.getPort();
             String host = poolConfig.getHost();
             List<ServiceInstance> instances = instanceManager.getInstance(service, host, port);
-            return dispatchRequest(instances, poolConfig, service,prefix+Pool.UPDATE);
+            return dispatchRequest(instances, poolConfig, service, path(Pool.UPDATE));
         } catch (Exception e) {
             throw new ThreadPoolException("线程池配置更新失败"+e.getMessage());
         }
@@ -51,7 +50,7 @@ public class TPUpdaterClient implements TPUpdater {
         String host = createConfig.getHost();
         Integer port = createConfig.getPort();
         List<ServiceInstance> instances = instanceManager.getInstance(createConfig.getService(),host,port);
-        if (!dispatchRequest(instances,createConfig,createConfig.getService(),prefix+Pool.REGISTER)){
+        if (!dispatchRequest(instances,createConfig,createConfig.getService(),path(Pool.REGISTER))){
             throw new ThreadPoolException("线程池配置注册失败");
         }
         return true;
@@ -60,7 +59,7 @@ public class TPUpdaterClient implements TPUpdater {
     @Override
     public void removeDynamicTP(String poolName, String serviceName, String instanceConfig) throws ExecutionException, InterruptedException {
         List<ServiceInstance> instances = instanceManager.getInstance(serviceName,instanceConfig);
-        if (!dispatchRequest(instances, poolName, serviceName, Pool.REMOVE)){
+        if (!dispatchRequest(instances, poolName, serviceName, path(Pool.REMOVE))){
             throw new ThreadPoolException("线程池配置移除失败");
         }
     }
@@ -71,6 +70,10 @@ public class TPUpdaterClient implements TPUpdater {
     @Override
     public boolean updateTP(BaseThreadPoolConfig threadPoolConfig) {
         return false;
+    }
+
+    private String path(String suffix) {
+        return webDispatchClient.path(suffix);
     }
 
     private boolean dispatchRequest(List<ServiceInstance> instances,Object poolConfig,String service,String uri) throws ExecutionException, InterruptedException {

@@ -8,6 +8,7 @@ import org.quartz.Job;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
+import org.springframework.aop.support.AopUtils;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -32,6 +33,8 @@ public class MftaskJob implements Job {
             throw new TaskException(
                     "目标 Bean 不存在: beanName=" + mfTask.getBeanName());
         }
+        // 取代理上可调用的方法
+        method = AopUtils.selectInvocableMethod(method, target.getClass());
         Object[] args = mfTask.getArgs();
         if (args == null) {
             args = new Object[0];

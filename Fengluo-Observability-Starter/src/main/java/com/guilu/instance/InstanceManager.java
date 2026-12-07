@@ -110,8 +110,8 @@ public class InstanceManager {
 
     public List<ServiceInstance> getInstance(String service) {
         List<ServiceInstance> instances = new ArrayList<>();
-        for(String instanceKey : instanceMap.keySet()){
-            if(instanceKey.startsWith(service)){
+        for (String instanceKey : instanceMap.keySet()) {
+            if (instanceKey.startsWith(service + "@")) {
                 instances.add(instanceMap.get(instanceKey));
             }
         }
@@ -149,16 +149,23 @@ public class InstanceManager {
         }
         return instances;
     }
-    public List<ServiceInstance> getInstance(String service, String instanceConfig){
-        if(instanceConfig.isBlank()){
-            return getInstance(service,null,null);
+    public List<ServiceInstance> getInstance(String service, String instanceConfig) {
+        if (instanceConfig == null || instanceConfig.isBlank()) {
+            return getInstance(service, null, null);
         }
-        int index = instanceConfig.indexOf(":");
-        if(index == -1){
+        // 兼容 service@ip:port 与 ip:port 两种格式
+        int at = instanceConfig.indexOf('@');
+        String hostPort = at >= 0 ? instanceConfig.substring(at + 1) : instanceConfig;
+        int index = hostPort.indexOf(':');
+        if (index == -1) {
             throw new BadRequestException("实例配置错误");
         }
-        return getInstance(service,
-                instanceConfig.substring(0,index),
-                Integer.parseInt(instanceConfig.substring(index+1)));
+        try {
+            return getInstance(service,
+                    hostPort.substring(0, index),
+                    Integer.parseInt(hostPort.substring(index + 1)));
+        } catch (NumberFormatException e) {
+            throw new BadRequestException("实例端口格式错误: " + instanceConfig);
+        }
     }
 }

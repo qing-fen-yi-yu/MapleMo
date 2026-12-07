@@ -2,32 +2,26 @@ package com.guilu.domain;
 
 import com.guilu.Event.TaskExecutionEvent;
 import com.guilu.EventPublisher.AbstractEventPublisher;
-import com.guilu.enums.TaskStatus;
 import com.guilu.enums.TriggerType;
 import com.guilu.exception.BusinessException.TaskException;
-import com.guilu.manager.TaskManager;
-import com.guilu.quartz.MfTaskUtils;
-import com.guilu.quartz.constants.DataKey;
 import com.guilu.quartz.constants.GroupName;
-import com.guilu.utils.ObjectUtils;
+import com.guilu.utils.StringUtils;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.aop.support.AopUtils;
-import org.springframework.context.ApplicationContext;
-import org.springframework.lang.Nullable;
-import org.springframework.util.ReflectionUtils;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.lang.Nullable;
+import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
-import java.util.Map;
 
 @Slf4j
-public class DispatchMFTask extends Task{
+public class DispatchMFTask extends Task {
     @Getter
     private final String beanName;
     @Getter
@@ -62,37 +56,36 @@ public class DispatchMFTask extends Task{
     public DispatchMFTask(String beanName, Method method, String taskId,
                           Object[] args, String paramsJson, String cron,
                           String schedulerType) {
-        super(taskId,method);
+        super(taskId, method);
         this.beanName = beanName;
         this.args = args == null ? new Object[0] : args.clone();
         this.paramsJson = paramsJson;
-        this.jobKey = new JobKey(getTaskId());
+        this.group = GroupName.DEFAULT;
+        this.jobKey = new JobKey(taskId, GroupName.DEFAULT);
         this.cron = cron;
-        this.group = GroupName.DEFAULT; //默认为Bean
-        this.schedulerType = schedulerType.isBlank() ? "DEFAULT":schedulerType;
-        regisScheduler();
+        this.schedulerType = StringUtils.isBlank(schedulerType) ? "DEFAULT" : schedulerType;
     }
-    private void regisScheduler(){
-        try {
-            this.scheduler = MfTaskUtils.getSchedulerByCron(cron,
-                    MfTaskUtils.getJobDetail(this,
-                            Map.of(DataKey.MFTASK,this)
-                    ));
-            setTaskStatus(TaskStatus.NO);
-        } catch (SchedulerException e) {
-            log.error("{}任务自创建调度器失败",getTaskId());
-        }
-    }
+
+    /**
+     * 只执行一次，用于验证任务配置。业务异常原样抛出，避免把失败误报为成功。
+     */
     public Object testTask(Object bean) {
+        if (bean == null) {
+            throw new TaskException("任务执行 Bean 不存在: " + getTaskId());
+        }
+        if (getMethod() == null) {
+            throw new TaskException("任务执行方法未解析: " + getTaskId());
+        }
         try {
             Method invocable = AopUtils.selectInvocableMethod(getMethod(), bean.getClass());
             ReflectionUtils.makeAccessible(invocable);
             return invocable.invoke(bean, getArgs().clone());
-        } catch (InvocationTargetException | IllegalAccessException e) {
-            log.error("测试任务执行业务异常 taskId={}, target={}#{}",
-                    getTaskId(), getMethod().getDeclaringClass().getSimpleName(), getMethod().getName(), e);
+        } catch (InvocationTargetException e) {
+            Throwable target = e.getTargetException();
+            throw new TaskException("任务执行异常: " + getTaskId(), target);
+        } catch (IllegalAccessException e) {
+            throw new TaskException("任务方法不可访问: " + getTaskId(), e);
         }
-        return null;
     }
 
     public void setQuartzSchedule(Scheduler scheduler, JobKey jobKey) {
@@ -102,8 +95,8 @@ public class DispatchMFTask extends Task{
 
     public boolean cancel() {
         Scheduler scheduler1 = scheduler;
-        if (scheduler1 == null || jobKey == null){
-            log.warn("任务取消失败,cause:任务调度器/jobkey为null");
+        if (scheduler1 == null || jobKey == null) {
+            log.warn("任务取消失败,cause:任务调度器/jobkey为null, taskId={}", getTaskId());
             return false;
         }
         try {
@@ -113,10 +106,12 @@ public class DispatchMFTask extends Task{
         }
         return false;
     }
+
     public void toWriteExecutionLog(DispatchMFTask task, Object handler, Method method, Object invokeRes,
                                     Throwable throwable, LocalDateTime start, LocalDateTime end) {
         try {
-            AbstractEventPublisher.publishEvent(new TaskExecutionEvent(this,task, handler,method.getName(), invokeRes, throwable, start, end));
+            AbstractEventPublisher.publishEvent(
+                    new TaskExecutionEvent(this, task, handler, method.getName(), invokeRes, throwable, start, end));
         } catch (Exception e) {
             log.error("发布任务执行事件失败: taskId={}", task.getTaskId(), e);
         }

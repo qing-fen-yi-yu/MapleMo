@@ -58,7 +58,7 @@ public class TaskDefinitionController {
     }
     @ApiOperation("获取当前等待运行的任务")
     @PostMapping("/get/wait/task")
-    public Result<List<DispatchMFTask>> getWaitTask(@RequestParam String service, @RequestParam String instanceId){
+    public Result<List<String>> getWaitTask(@RequestParam String service, @RequestParam String instanceId){
         return Result.success(taskDefinitionService.getWaitTask(service,instanceId));
     }
     @GetMapping("/get/scheduled/task")

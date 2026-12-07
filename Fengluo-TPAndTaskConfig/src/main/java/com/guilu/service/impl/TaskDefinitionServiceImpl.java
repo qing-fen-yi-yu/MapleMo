@@ -6,6 +6,7 @@ import cn.hutool.json.JSONException;
 import com.guilu.annotation.MFTask;
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.DispatchScheduledTask;
+import com.guilu.domain.dto.task.TaskRegisterRequest;
 import com.guilu.domain.po.TaskDefinition;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
 import com.guilu.domain.vo.TaskExecutionVo;
@@ -53,33 +54,29 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         if(validTaskDefinitionData(taskDefinition)) {
             super.save(taskDefinition);
             DispatchMFTask dispatchMfTask = toDispatchMfTask(taskDefinition);
-            boolean registry = taskClient.registerTask(dispatchMfTask,taskDefinition.getService(),taskDefinition.getInstanceConfig());
+            boolean registry = taskClient.registerTask(toConvertTaskRegisterRequest(dispatchMfTask),
+                    taskDefinition.getService(),taskDefinition.getInstanceConfig());
             if(!registry){
                 throw new TaskException("任务注册失败");
             }
         }
     }
-
+    private TaskRegisterRequest toConvertTaskRegisterRequest(DispatchMFTask dispatchMFTask){
+        //todo
+        return null;
+    }
     @Override
     public List<TaskExecutionVo> runTask(Long id, String instanceId,String service, Boolean test) {
         return taskClient.runTask(getById(id).getTaskName(), service,instanceId, test);
     }
     @Override
-    public List<DispatchMFTask> getWaitTask(String service,String instanceId) {
+    public List<String> getWaitTask(String service,String instanceId) {
         return taskClient.getWaitTask(service,instanceId);
     }
 
     @Override
     public List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceId) {
-        List<DispatchScheduledTask> values = taskClient.getScheduleTasks(service,instanceId);
-        List<SpringScheduledTaskDfiVo> taskDfiVos = new ArrayList<>(values.size());
-        for(DispatchScheduledTask task : values){
-            SpringScheduledTaskDfiVo springScheduledTaskDfiVo = new SpringScheduledTaskDfiVo();
-            springScheduledTaskDfiVo.setScheduledTaskName(task.getTaskId());
-            springScheduledTaskDfiVo.setCancel(task.getCancel());
-            taskDfiVos.add(springScheduledTaskDfiVo);
-        }
-        return taskDfiVos;
+        return taskClient.getScheduleTasks(service,instanceId);
     }
 
     @Override

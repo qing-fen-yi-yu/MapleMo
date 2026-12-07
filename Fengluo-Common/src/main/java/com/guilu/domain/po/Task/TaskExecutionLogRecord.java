@@ -1,14 +1,13 @@
 package com.guilu.domain.po.Task;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
-public class TaskExecutionLogRecord{
+@NoArgsConstructor
+@AllArgsConstructor
+public class TaskExecutionLogRecord {
     private long recordTime;
     private TaskExecutionRecord taskExecution;
-
-    public TaskExecutionLogRecord(long recordTime, TaskExecutionRecord taskExecution) {
-        this.recordTime = recordTime;
-        this.taskExecution = taskExecution;
-    }
 }

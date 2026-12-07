@@ -4,10 +4,10 @@ import com.guilu.DynamicTPConfig.TpConfigUpdater;
 import com.guilu.Manager.updater.PoolUpdater;
 import com.guilu.TaskConfig.TaskLog.TaskExecutionLog;
 import com.guilu.TaskConfig.TaskService;
+import com.guilu.serverClient.client.TaskClient;
 import com.guilu.serverClient.RequestPoint.PointInterceptor;
 import com.guilu.serverClient.RequestPoint.PoolClientRequestPoint;
 import com.guilu.serverClient.RequestPoint.TaskClientRequestPoint;
-import com.guilu.serverClient.client.TaskClient;
 import com.guilu.serverClient.client.TPUpdaterClient;
 import com.guilu.serverClient.Web.WebDispatchClient;
 import com.guilu.instance.InstanceManager;
@@ -31,12 +31,14 @@ public class ClientConfiguration {
     public WebClient webClient(WebClient.Builder builder) {
         return builder
                 .clientConnector(new ReactorClientHttpConnector(
-                        HttpClient.create().responseTimeout(Duration.ofSeconds(3))))
+                        // 任务执行接口会同步等待执行记录
+                        HttpClient.create().responseTimeout(Duration.ofSeconds(10))))
                 .build();
     }
     @Bean
-    public WebDispatchClient webDispatchClient(WebClient webClient, @Value("${web.dispatch.semaphore.size:100}") int semaphoreSize) {
-        return new WebDispatchClient(webClient, new Semaphore(semaphoreSize));
+    public WebDispatchClient webDispatchClient(WebClient webClient, @Value("${server.servlet.context-path:}") String prefix,
+                                               @Value("${web.dispatch.semaphore.size:100}") int semaphoreSize) {
+        return new WebDispatchClient(webClient, new Semaphore(semaphoreSize),prefix);
     }
     @Bean
     public PointInterceptor pointInterceptor(InstanceManager instanceManager) {
@@ -47,14 +49,15 @@ public class ClientConfiguration {
     public static class PoolClientAndPoint{
         @Bean("TPUpdaterClient")
         @ConditionalOnMissingBean
-        public TPUpdaterClient tpUpdaterClient(InstanceManager instanceManager, WebDispatchClient webDispatchClient, @Value("${server.servlet.context-path}") String prefix) {
-            return new TPUpdaterClient(instanceManager, webDispatchClient, prefix);
+        public TPUpdaterClient tpUpdaterClient(InstanceManager instanceManager, WebDispatchClient webDispatchClient) {
+            return new TPUpdaterClient(instanceManager, webDispatchClient);
         }
         @Bean
         public TpConfigUpdater tpConfigUpdater(ApplicationEventPublisher publisher, PoolUpdater poolUpdater) {
             return new TpConfigUpdater(publisher, poolUpdater);
         }
         @Bean
+        @ConditionalOnMissingBean
         public PoolClientRequestPoint poolClientRequestPoint(TpConfigUpdater updater){
             return new PoolClientRequestPoint(updater);
         }
@@ -64,11 +67,11 @@ public class ClientConfiguration {
     @Configuration
     public static class TaskClientAndPoint{
         @Bean
-        public TaskClient taskClient(InstanceManager instanceManager, WebDispatchClient webDispatchClient
-                , @Value("${server.servlet.context-path}") String prefix, TaskManager taskManager) {
-            return new TaskClient(instanceManager,webDispatchClient,prefix,taskManager);
+        public TaskClient taskClient(InstanceManager instanceManager, WebDispatchClient webDispatchClient, TaskManager taskManager) {
+            return new TaskClient(instanceManager, webDispatchClient, taskManager);
         }
         @Bean
+        @ConditionalOnMissingBean
         public TaskClientRequestPoint taskClientRequestPoint(TaskService taskService){
             return new TaskClientRequestPoint(taskService);
         }

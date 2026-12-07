@@ -7,16 +7,26 @@ import com.guilu.domain.po.Task.TaskExecutionRecord;
 import com.guilu.domain.po.TaskExecution;
 import com.guilu.domain.query.QueryPage;
 import com.guilu.domain.po.Task.TaskExecutionLogRecord;
+import com.guilu.exception.BusinessException.CommonException;
 import com.guilu.mapper.TaskExecutionMapper;
 import com.guilu.service.ITaskExecutionService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.guilu.utils.BeanUtils;
+import com.guilu.utils.JsonUtils;
 import com.guilu.utils.queryUtil.QueryCreateUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.aop.framework.AopContext;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StreamUtils;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -44,5 +54,24 @@ public class TaskExecutionServiceImpl extends ServiceImpl<TaskExecutionMapper, T
         QueryWrapper<TaskExecution> taskExecutionQueryWrapper = queryCreateUtils.generateQueryWrapper(queryDto);
         QueryPage page = queryDto.getPage();
         return page(new Page<>(page.getCurrent(),page.getPageSize()),taskExecutionQueryWrapper);
+    }
+
+    @Override
+    public Integer suppleByJsonFile(MultipartFile file) {
+        try {
+            String jsonStr = StreamUtils.copyToString(
+                    file.getInputStream(), StandardCharsets.UTF_8);
+            List<TaskExecution> list = new ArrayList<>();
+            for (Object o : JsonUtils.parseArray(jsonStr)) {
+                TaskExecutionLogRecord taskExecutionLogRecord = BeanUtils.copyBean(o, TaskExecutionLogRecord.class);
+                list.add(BeanUtils.toBean(taskExecutionLogRecord.getTaskExecution(),TaskExecution.class));
+            }
+            ITaskExecutionService taskExecutionService = (ITaskExecutionService) AopContext.currentProxy();
+            if(taskExecutionService.saveBatch(list))
+                return list.size();
+        } catch (IOException e) {
+            throw new CommonException(e.getMessage());
+        }
+        return 0;
     }
 }

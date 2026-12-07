@@ -1,13 +1,10 @@
 package com.guilu.service;
 
-import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.po.TaskDefinition;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
 import com.guilu.domain.vo.TaskExecutionVo;
-
 import java.util.List;
-import java.util.Set;
 
 /**
  * <p>
@@ -23,7 +20,7 @@ public interface ITaskDefinitionService extends IService<TaskDefinition> {
 
     List<TaskExecutionVo> runTask(Long id, String instanceId,String service, Boolean test);
 
-    List<DispatchMFTask> getWaitTask(String service, String instanceId);
+    List<String> getWaitTask(String service, String instanceId);
 
     List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceId);
 

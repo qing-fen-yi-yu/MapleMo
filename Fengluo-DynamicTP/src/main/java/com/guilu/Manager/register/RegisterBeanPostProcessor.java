@@ -92,7 +92,11 @@ public class RegisterBeanPostProcessor implements BeanPostProcessor {
         if (!waitsRegisTP.isEmpty()) {
             PoolRegister.registerThreadPool(waitsRegisTP);
             for (RegisPoolDto regisPoolDto : waitsRegisTP) {
-                ExecutorService executorService =  (ExecutorService) regisPoolDto.getPool();
+                Object pool = regisPoolDto.getPool();
+                // ThreadPoolTaskExecutor 不是 ExecutorService，需要取出底层线程池
+                ExecutorService executorService = pool instanceof ThreadPoolTaskExecutor taskExecutor
+                        ? taskExecutor.getThreadPoolExecutor()
+                        : (ExecutorService) pool;
                 beanFactory.registerSingleton(regisPoolDto.getBeanName(), executorService);
             }
         }

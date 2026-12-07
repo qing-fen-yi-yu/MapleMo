@@ -8,13 +8,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 import com.guilu.Constants.ClientConstant.Pool;
 
 @Slf4j
 @RestController
-@RequestMapping(Pool.POOL)
 @RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "monitor.threadpool.dynamic", name = "enabled", havingValue = "true")
 public class PoolClientRequestPoint {
     private final TpConfigUpdater updater;
 
@@ -41,7 +42,7 @@ public class PoolClientRequestPoint {
     }
 
     @PostMapping(Pool.REMOVE)
-    public boolean removeTP(@RequestParam String poolName,
+    public boolean removeTP(@RequestBody String poolName,
                             HttpServletRequest request) {
         log.trace("接收线程池配置删除请求, poolName={}", poolName);
         updater.removeDynamicTP(poolName,null,null);

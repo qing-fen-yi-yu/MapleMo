@@ -94,7 +94,7 @@ public class TaskExecutionLog {
         TaskExecutionRecord taskExecution = TaskExecutionRecord.builder()
                 .startTime(start)
                 .endTime(end)
-                .durationMsg(durationMs)
+                .durationMs(durationMs)
                 .handler(handler.getClass().getName() + "#" + method)
                 .serviceName(curService)
                 .instanceId(curInstanceId)
@@ -205,7 +205,6 @@ public class TaskExecutionLog {
                 return;
             }
             List<TaskExecutionLogRecord> snapshot = new ArrayList<>(values);
-
             if (!publishRecord(snapshot)) {
                 try {
                     String ts = LocalDateTime.now().format(FILE_TS);            // yyyyMMdd_HHmmss

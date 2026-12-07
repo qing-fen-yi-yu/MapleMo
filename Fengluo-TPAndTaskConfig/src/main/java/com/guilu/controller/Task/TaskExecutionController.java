@@ -2,7 +2,6 @@ package com.guilu.controller.Task;
 
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.guilu.TaskConfig.TaskLog.TaskExecutionLog;
 import com.guilu.domain.Result;
 import com.guilu.domain.dto.query.TaskExecutionQueryDto;
 import com.guilu.domain.po.Task.TaskExecutionLogRecord;
@@ -13,9 +12,10 @@ import com.guilu.utils.BeanUtils;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Collection;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
+
+import static com.guilu.Constants.ClientConstant.Task.RECORDTASK;
 
 /**
  * <p>
@@ -47,7 +47,19 @@ public class TaskExecutionController {
         return Result.success(taskExecutionService.pageQueryExecution(queryDto));
     }
 
-    @PostMapping("addRecord")
+    @PostMapping("json/supple")
+    @ApiOperation("上传json文件并进行解析补录执行记录")
+    public Result<Integer> suppleByJsonFile(@RequestParam("file")MultipartFile file){
+        if (file.isEmpty()) {
+            return Result.error("文件为空!");
+        }
+        String originalFilename = file.getOriginalFilename();
+        if(!originalFilename.substring(originalFilename.lastIndexOf(".")).equals("json")){
+            return Result.error("文件必须为json文件");
+        }
+        return Result.success(taskExecutionService.suppleByJsonFile(file));
+    }
+    @PostMapping(RECORDTASK)
     @ApiOperation("非公开接口-接收写入数据至数据库")
     public Boolean addRecord(@RequestBody List<TaskExecutionLogRecord> records) {
         List<TaskExecution> entities = records.stream()

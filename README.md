@@ -79,7 +79,7 @@ FengLuo/
 
 **线程池数据流**：业务 Bean 通过 `@DynamicThreadPool` 注册到 `Fengluo-DynamicTP` 的进程内注册表；`PoolUpdater` 修改已注册执行器，`PoolReporter` 生成快照。Starter 将 Reporter 适配为 SDK 的 `ThreadPoolSnapshotSource`，由 Micrometer Binder 定时更新指标，最终通过业务应用的 Actuator 暴露。当前注册表使用 JVM 级静态状态，配置更新事件是进程内 Spring 事件，不代表已实现跨实例同步。
 
-**任务执行流**：`TaskDispatchConfig` 根据 `task.dispatch.enabled`（缺省开启）与 `task.dispatch.type`（缺省 `MFTASK`）创建注册器。`MFTASK` 注册器是一个 `BeanPostProcessor`，扫描 Bean 的 public 方法上的 `@MFTask` 并登记到 `TaskManager`；仅当 `startup=true` 且 `cron` 非空时，才通过 `MfTaskUtils` 使用 `StdSchedulerFactory` 创建的 Quartz 调度器注册 Job/Trigger，并在 `ApplicationReadyEvent` 后启动它。该调度器不是 Spring Boot `QuartzAutoConfiguration` 创建的 `Scheduler` Bean，生命周期不由 Spring 容器管理，代码中也没有关闭它的逻辑。`SPRINGSCHEDULED` 注册器不会自行调度任务，只在 `ApplicationReadyEvent` 后从 Spring 的 `ScheduledAnnotationBeanPostProcessor` 读取已调度任务的 `ScheduledFuture` 并登记到 `TaskManager`，因此要求应用已启用 `@EnableScheduling`。`TaskManager` 的任务映射是应用内存状态；本项目没有提供中心化任务管理、分布式调度协议或 XXL-JOB 式控制台。
+**任务执行流**：`TaskDispatchConfig` 根据 `task.dispatch.enabled`（缺省开启）与 `task.dispatch.type`（缺省 `MFTASK`）创建注册器。`MFTASK` 注册器是一个 `BeanPostProcessor`，扫描 Bean 的 public 方法上的 `@MFTask` 并登记到 `TaskManager`；调度只有 `TaskManager.schedule` 一个入口，由 `MfSchedulerManager` 创建/启动 Quartz 调度器、登记 Job/Trigger 并设置任务状态。`startup=true` 且 `cron` 非空的无参任务在 `ApplicationReadyEvent` 后调用该入口。`MfSchedulerManager` 管理的调度器由 `TaskDispatchConfig` 的 `startAll`/`shutdownAll` 绑定生命周期。`SPRINGSCHEDULED` 注册器不会自行调度任务，只在 `ApplicationReadyEvent` 后从 Spring 的 `ScheduledAnnotationBeanPostProcessor` 读取已调度任务的 `ScheduledFuture` 并登记到 `TaskManager`，因此要求应用已启用 `@EnableScheduling`。`TaskManager` 的任务映射是应用内存状态；本项目没有提供中心化任务管理、分布式调度协议或 XXL-JOB 式控制台。
 
 **观测数据流**：Monitor-Service 从 JVM MXBean、GC 通知和 OSHI 获取数据；Monitor-SDK 将 JVM、GC 和线程池快照绑定为 Micrometer 指标；Starter 按开关装配 Binder，并复用 Spring Boot Actuator/Prometheus 暴露端点。该链路是应用本地采集与暴露，不包含集中式时序存储或告警平台。
 
@@ -94,7 +94,9 @@ task:
       - springscheduled
 ```
 
-`type` 缺省为 `MFTASK`。`@MFTask` 目前只有 `value`/`name`（任务标识）、`cron`（Quartz 表达式）和 `startup`（默认 `false`）三个属性：`startup=false` 时任务只被登记，不会按 cron 调度，也无法通过 `TaskManager` 取消。具名 `Scheduler`、具名 `Trigger` 与 misfire 策略尚未支持（`MisFireHandlingType` 枚举已存在，但注解并未使用）。`@MFTask` 只扫描 public 方法，且目标方法应为无参方法。`@Scheduled` 任务的调度器由应用自身的 Spring 调度配置决定，本模块不创建默认 `TaskScheduler`。
+`type` 缺省为 `MFTASK`。`@MFTask` 目前有 `value`/`name`（任务标识）、`cron`（Quartz 表达式）、`startup`（默认 `false`）和 `schedulerType`（默认 `DEFAULT`）。`startup=false` 时任务只被登记，需通过 `TaskManager.schedule`（或调度中心 `/task/run`）进入调度。具名 `Scheduler`、具名 `Trigger` 与 misfire 策略尚未支持。`@MFTask` 只扫描 public 方法；标注 `startup=true` 时目标方法必须无参。`@Scheduled` 任务的调度器由应用自身的 Spring 调度配置决定，本模块不创建默认 `TaskScheduler`。
+
+任务执行记录上报接口 `/taskExecution/addRecord` 对请求体大小和单次记录条数设有限制；客户端为每条记录生成唯一 ID，服务端使用 `INSERT IGNORE` 去重，重试不会产生重复行。上报失败时记录保留在内存，关闭时写入 JSON Lines 文件。
 
 注意：`SPRINGSCHEDULED` 要求应用已启用 `@EnableScheduling`，否则缺少 `ScheduledAnnotationBeanPostProcessor`，注册器无法创建；本模块不会重复调度 `@Scheduled` 方法。`Fengluo-TPAndTaskConfig` 启动类已启用 `@EnableScheduling`。未显式命名的任务 ID 含 Snowflake 序号，重启后会变化；需要稳定标识时请显式设置 `name`。
 
@@ -272,11 +274,11 @@ OB 模块通过 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConf
 | `JvmExtrasAutoConfiguration` | ProcessMemoryMetrics、ProcessThreadMetrics、缺失时的 JvmInfoMetrics | 在 Boot 的 JVM 配置之后加载，受 `monitor.jvm.extras.enabled` 控制 |
 | `GlobalExceptionAutoConfiguration` | GlobalExceptionHandler 和条件化的 GlobalExceptionAspect | 在 Registry 与 AOP 配置之后加载；需要 Servlet 环境及 MeterRegistry，切面另需 AOP 自动代理器且 `spring.aop.auto` 未关闭 |
 | `ObservabilityAutoConfiguration` | 启动横幅 ApplicationRunner | 受 `monitor.banner.enabled` 控制，从 classpath 读取资源 |
-| `TaskDispatchConfig` | `TaskManager`、`MfTaskRegister`、`ScheduledTaskRegister` | `task.dispatch.enabled` 总开关（缺省开启）；`task.dispatch.type` 选择 `MFTASK`、`SPRINGSCHEDULED` 或两者；在 Boot 的 Quartz 自动配置之后加载 |
+| `TaskDispatchConfig` | `TaskManager`、`MfTaskRegister`、`ScheduledTaskRegister`、`MfSchedulerManager`、`TaskExecutionLog` | `task.dispatch.enabled` 总开关（缺省开启）；`task.dispatch.type` 选择 `MFTASK`、`SPRINGSCHEDULED` 或两者；在 Boot 的 Quartz 自动配置之后加载 |
 
 多数功能 Bean 使用 `@ConditionalOnMissingBean`，应用提供对应类型 Bean 时默认注册退让；日志配置中的 ExpandAppender Bean 没有该退让条件。线程池管理配置保留 `ThreadPoolUpdater`、`ThreadPoolInquirer`、`ThreadPoolReporter` 等既有 Bean 别名。
 
-`ClientConfiguration` 与 `InstanceConfiguration` 不在自动配置清单中，仅当宿主应用的组件扫描覆盖 `com.guilu` 包时才会生效（如 `UserApplication`、`TaskTpConfigApplication`）；其中 `TPUpdaterClient` 需要配置项 `server.servlet.context-path`，该项没有默认值。
+`ClientConfiguration` 与 `InstanceConfiguration` 已加入自动配置清单，宿主应用不再需要扫描 `com.guilu` 包即可获得实例管理与任务客户端能力。`server.servlet.context-path` 缺省为空，客户端会统一规范化路径斜杠。
 
 `ThreadRegisterConfiguration` 与 `MonitorMetricsConfiguration` 为已弃用的显式导入兼容入口，分别转交线程池和指标正式配置；它们不再出现在自动配置清单中。新接入直接使用 Starter 和配置开关即可。禁用 `spring.aop.auto` 后，符合条件的异常处理器仍可注册，但不创建默认异常切面。
 
