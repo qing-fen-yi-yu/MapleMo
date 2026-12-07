@@ -132,7 +132,7 @@
     },{
       "name": "task.dispatch.scheduledAno",
       "type": "java.util.List<com.guilu.properties.SchedulerTaskProperties>",
-      "description": "如果为同一个方法配置多个则优先以匹配该方法的第一个配置为准"
+      "description": "禁止取消的SpringScheduled任务，如果存在多个相同的配置以第一个配置为准"
     },{
       "name": "task.dispatch.unrecord.filepath",
       "type": "java.lang.String",

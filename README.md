@@ -331,7 +331,34 @@ task:
 
 `service` 为目标应用名；`instanceConfig` 为 `service@ip:port`，传空串表示该服务的全部实例。执行记录中的任务 ID 与注册时的任务 ID 一致。
 
-### 5. 任务调度配置开关
+### 5. 禁止取消的 SpringScheduled 任务
+
+当 `task.dispatch.type` 包含 `springscheduled` 时，应用自身的 `@Scheduled` 任务会被收集到 `TaskManager`。默认这些任务可以通过 `TaskManager.removeScheduledTaskByName` 取消；如果某个任务必须常驻，可以在 `task.dispatch.scheduled-ano` 中声明：
+
+```yaml
+task:
+  dispatch:
+    scheduled-ano:
+      - clazz: com.guilu.instance.InstanceManager
+        method: [scanInstance]
+        cancel: false
+      - clazz: com.guilu.example.OrderScheduledTask
+        method: [refreshCache]
+        cancel: false
+      - clazz: com.guilu.example.OrderScheduledTask
+        method: [refreshConfig]
+        cancel: false
+```
+
+- `clazz`：目标类的全限定名；
+- `method`：该类中不允许取消的方法名列表；
+- `cancel`：`false` 表示禁止取消，缺省为 `true`。
+
+匹配时按类名和方法名查找，存在多个相同配置时以第一个匹配项为准。当前实现匹配到一条配置后会把它移出待匹配列表，因此同一个类的多个方法建议拆成多条配置。`cancel=false` 的任务调用 `DispatchScheduledTask.cancel()` 会抛出 `TaskException`；通过 `TaskManager.removeScheduledTaskByName` 取消时该方法会捕获异常并返回 `false`，任务不会从注册表移除。
+
+`InstanceManager#scanInstance` 和 `TPConfigListener#refreshInstanceAndSnapshot` 已由 `TaskDispatchConfig` 默认登记为不可取消，业务应用无需重复配置。
+
+### 6. 任务调度配置开关
 
 | 配置项 | 默认值 | 作用 |
 | --- | --- | --- |
@@ -340,6 +367,7 @@ task:
 | `task.dispatch.scheduler.<name>.thread-count` | `10` | 指定 Quartz 调度器的线程数 |
 | `task.dispatch.scheduler.<name>.thread-name` | `org.quartz.simpl.SimpleThreadPool` | 覆盖 Quartz 线程池实现类 |
 | `task.dispatch.scheduler.<name>.misfire-threshold-ms` | `60000` | 错过触发阈值，单位毫秒 |
+| `task.dispatch.scheduled-ano` | 空列表 | 声明禁止取消的 `@Scheduled` 任务；按 `clazz`/`method` 匹配，多个匹配项以第一个为准 |
 | `task.dispatch.scheduled.taskrecord` | `false` | 是否记录 `@Scheduled` 方法执行 |
 | `task.dispatch.unrecord.filepath` | `./logs/TaskLogs` | 上报失败时的 JSON 落盘目录 |
 
