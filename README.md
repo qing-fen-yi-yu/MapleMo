@@ -46,7 +46,7 @@
 | 账号与权限 | 已有用户、角色、菜单、用户角色关系及 JWT/Redis 认证授权代码       |
 | 网关 | 已有请求标识透传、路径检查和鉴权，当前用户服务路由为 `/maple/**`    |
 | 配置管理 | 已有线程池配置与快照的数据模型、Mapper 和基础服务代码，尚未完成远程应用流程 |
-| 任务调度 | `Fengluo-TaskDispatch` 提供本地任务登记与执行；`@MFTask` 仅在 `startup=true` 且配置 cron 时由 Quartz 调度，`@Scheduled` 由 Spring 原生调度、本模块只收集其调度句柄；调度中心和分布式协调未实现 |
+| 任务调度 | `Fengluo-TaskDispatch` 提供本地任务登记与执行；`@MFTask` 登记任务，`startup=true` 且配置 cron 时自动进入 Quartz，其余任务可通过 `TaskManager.schedule` 手动启动；`@Scheduled` 由 Spring 原生调度、本模块只收集其调度句柄；调度中心和分布式协调未实现 |
 | 监控中心与通知 | 模块已规划，集中管理与通知流程待建设                        |
 
 上表描述已有代码，整体验收状态见文末。线程池配置服务及任务管理 API 尚未形成完整的远程管理闭环；Quartz 在运行代码中用于 `@MFTask`，但尚未实现类似 XXL-JOB 的调度中心、分片、集群协调和运维界面。API 资产发现、行为基线、安全研判、防护回执与审计中心属于目标设计。
@@ -96,7 +96,7 @@ task:
 
 `type` 缺省为 `MFTASK`。`@MFTask` 目前有 `value`/`name`（任务标识）、`cron`（Quartz 表达式）、`startup`（默认 `false`）和 `schedulerType`（默认 `DEFAULT`）。`startup=false` 时任务只被登记，需通过 `TaskManager.schedule`（或调度中心 `/task/run`）进入调度。具名 `Scheduler`、具名 `Trigger` 与 misfire 策略尚未支持。`@MFTask` 只扫描 public 方法；标注 `startup=true` 时目标方法必须无参。`@Scheduled` 任务的调度器由应用自身的 Spring 调度配置决定，本模块不创建默认 `TaskScheduler`。
 
-任务执行记录上报接口 `/taskExecution/addRecord` 对请求体大小和单次记录条数设有限制；客户端为每条记录生成唯一 ID，服务端使用 `INSERT IGNORE` 去重，重试不会产生重复行。上报失败时记录保留在内存，关闭时写入 JSON Lines 文件。
+任务执行记录由 `TaskExecutionLog` 暂存最近一次结果，并定时尝试上报到任务配置服务 `TaskTpConfigApplication`；`@Scheduled` 方法的记录需要开启 `task.dispatch.scheduled.taskrecord`。上报失败时，应用关闭前会把内存中的记录写入 `task.dispatch.unrecord.filepath` 下的 JSON 文件。
 
 注意：`SPRINGSCHEDULED` 要求应用已启用 `@EnableScheduling`，否则缺少 `ScheduledAnnotationBeanPostProcessor`，注册器无法创建；本模块不会重复调度 `@Scheduled` 方法。`Fengluo-TPAndTaskConfig` 启动类已启用 `@EnableScheduling`。未显式命名的任务 ID 含 Snowflake 序号，重启后会变化；需要稳定标识时请显式设置 `name`。
 
@@ -186,6 +186,166 @@ var snapshot = new PoolReporter(environment).snapshot();
 `dynamicTP2` 来自 `newFixedThreadPool`，使用无界 LinkedBlockingQueue，不支持动态调整容量，因此传 `null`。在该队列未满时，调高最大线程数不会触发额外扩线程。需要有界积压与动态容量时，可使用示例中的 `dynamicTP3`。
 
 更新参数使用包装类型，`null` 表示保持不变；显式更新存活时间时需要提供单位。CapacityBlockingQueue 缩容不删除已有任务，任务数降到新容量以下后才继续接收入队。注册池会参与应用关闭管理，外部共享池需明确生命周期归属。
+
+## 快速体验任务调度
+
+任务调度与动态线程池共用同一个 Observability Starter。先按上一节完成 Starter 安装，再在业务应用中开启：
+
+```yaml
+task:
+  dispatch:
+    enabled: true
+    type:
+      - mftask
+      - springscheduled
+    scheduler:
+      default:
+        thread-count: 5
+      slow:
+        thread-count: 2
+        misfire-threshold-ms: 120000
+    scheduled:
+      taskrecord: true
+    unrecord:
+      filepath: ./logs/TaskLogs
+```
+
+`type` 缺省为 `mftask`。`mftask` 负责扫描 `@MFTask`；`springscheduled` 只收集应用自身 `@Scheduled` 任务的调度句柄，不会重复调度。启用 `springscheduled` 时应用需要 `@EnableScheduling`。
+
+### 1. 声明任务
+
+```java
+import com.guilu.annotation.MFTask;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+@Component
+public class OrderTask {
+
+    // 应用就绪后按 cron 自动启动。startup 任务必须是无参方法。
+    @MFTask(name = "order-cleanup", cron = "0 0 2 * * ?", startup = true)
+    public void cleanup() {
+        // 每天 02:00 执行
+    }
+
+    // 只登记，不自动启动；需要 TaskManager.schedule 或管理接口触发。
+    // schedulerType 对应 task.dispatch.scheduler 下的自定义调度器。
+    @MFTask(name = "order-report", cron = "0 0/30 * * * ?", schedulerType = "slow")
+    public void report() {
+        // 每 30 分钟执行一次
+    }
+
+    // Spring 原生调度任务；只有 task.dispatch.type 包含 springscheduled 时才会被收集。
+    @Scheduled(cron = "0 */5 * * * *")
+    public void heartbeat() {
+        // 每 5 分钟执行一次
+    }
+}
+```
+
+`@MFTask` 的 `name` 是稳定任务标识；不写 `name` 时会生成 `beanName_method_snowflake` 形式的 ID，重启后可能变化。`cron` 使用 Quartz 表达式（秒、分、时、日、月、周，通常用 `?` 表示不指定日或周），不是 Spring 的 6 段 cron。
+
+`startup=true` 且 `cron` 非空的任务会在 `ApplicationReadyEvent` 后自动进入 Quartz；`startup=false` 的任务只登记到 `TaskManager`，不会自行运行。`@MFTask` 只扫描 public 方法；`startup=true` 时方法不能有参数。
+
+### 2. 手动运行、测试与停止
+
+```java
+import com.guilu.domain.DispatchMFTask;
+import com.guilu.domain.vo.TaskExecutionVo;
+import com.guilu.manager.TaskManager;
+import jakarta.annotation.Resource;
+
+public class OrderTaskService {
+
+    @Resource
+    private TaskManager taskManager;
+
+    // 把已登记的任务加入 Quartz，并启动对应调度器。
+    public void startReportTask() {
+        DispatchMFTask task = taskManager.getMFTaskByName("order-report");
+        taskManager.schedule(task);
+    }
+
+    // 只执行一次，用于验证任务配置；同步返回执行结果。
+    public TaskExecutionVo testReportTask() {
+        return taskManager.testTask("order-report");
+    }
+
+    // 从 Quartz 删除并移出任务注册表。
+    public boolean stopReportTask() {
+        return taskManager.removeMFTaskByName("order-report");
+    }
+
+    // 查看已登记但尚未启动的任务。
+    public void printWaitingTasks() {
+        taskManager.getWaitTask().forEach(task -> System.out.println(task.getTaskId()));
+    }
+}
+```
+
+`TaskManager.schedule` 会为任务创建/更新 Trigger、启动对应调度器，并把任务状态置为 `Started`。重复调用是幂等的；任务没有 cron 时会抛出 `TaskException`。
+
+### 3. 带参数的任务
+
+`@MFTask` 注解本身不携带参数。需要参数时，使用任务注册请求：方法仍然要标注 `@MFTask`，参数通过 `paramsJson` 传入 JSON 数组，按方法参数类型逐个转换：
+
+```java
+@MFTask(name = "order-sync")
+public void sync(String region, int batchSize) {
+    // paramsJson 示例：["CN", 100]
+}
+```
+
+```java
+TaskRegisterRequest request = new TaskRegisterRequest();
+request.setTaskId("order-sync");
+request.setHandler("orderTask#sync");
+request.setCron("0 0/10 * * * ?");
+request.setParamsJson("[\"CN\", 100]");
+request.setSchedulerType("DEFAULT");
+
+boolean registered = taskManager.register(request);
+```
+
+参数个数必须与方法参数个数一致，否则注册会失败。`startup=true` 的任务不支持参数，需要参数时请使用 `startup=false` 并在注册后手动 `schedule`。
+
+### 4. 执行记录
+
+`TaskExecutionLog` 监听任务执行事件并暂存最近一次执行结果，`/task/run` 会等待并返回该结果。执行记录每 5 分钟尝试上报到任务配置服务 `TaskTpConfigApplication`（记录达到 10 条时才会发送）；记录服务不可用或上报失败时，应用关闭前会回退写入 `task.dispatch.unrecord.filepath` 下的 JSON 文件。
+
+开启以下开关后，`@Scheduled` 方法的执行也会被记录：
+
+```yaml
+task:
+  dispatch:
+    scheduled:
+      taskrecord: true
+```
+
+相关查询与补录入口：
+
+| 操作 | 请求 |
+| --- | --- |
+| 查询最近执行记录 | `GET /taskExecution/getRecentlyRecord?service=OrderApplication&instanceConfig=` |
+| JSON 文件补录 | `POST /taskExecution/json/supple`，`multipart/form-data`，字段名 `file` |
+
+`service` 为目标应用名；`instanceConfig` 为 `service@ip:port`，传空串表示该服务的全部实例。执行记录中的任务 ID 与注册时的任务 ID 一致。
+
+### 5. 任务调度配置开关
+
+| 配置项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `task.dispatch.enabled` | `true` | 任务调度总开关 |
+| `task.dispatch.type` | `MFTASK` | `mftask`、`springscheduled`，可同时启用 |
+| `task.dispatch.scheduler.<name>.thread-count` | `10` | 指定 Quartz 调度器的线程数 |
+| `task.dispatch.scheduler.<name>.thread-name` | `org.quartz.simpl.SimpleThreadPool` | 覆盖 Quartz 线程池实现类 |
+| `task.dispatch.scheduler.<name>.misfire-threshold-ms` | `60000` | 错过触发阈值，单位毫秒 |
+| `task.dispatch.scheduled.taskrecord` | `false` | 是否记录 `@Scheduled` 方法执行 |
+| `task.dispatch.unrecord.filepath` | `./logs/TaskLogs` | 上报失败时的 JSON 落盘目录 |
+
+`task.dispatch.scheduler.default` 与 `task.dispatch.scheduler.slow` 是调度器名称；`@MFTask(schedulerType = "slow")` 会使用对应配置。未配置的调度器使用默认规格。
+
+当前 Quartz 使用 `RAMJobStore`，任务和 Trigger 不持久化，也没有集群协调、分片或 XXL-JOB 式控制台；应用重启后需要重新登记/启动任务，`startup=true` 的任务会自动重新登记并启动。
 
 ## 接入可观测性 Starter
 
@@ -333,7 +493,7 @@ pools.bindTo(registry);
 
 `log-cap` 默认 1500、最少为 5。总队列容量为 C，五个级别队列合计容量也为 C；每条快照同时进入总队列与对应级别队列。满时淘汰旧记录保留新记录，应用退出后记录不会保留。当前支持 Logback，未实现 Log4j2 Appender 接入。
 
-`total.offered` 记录直接 offer 成功次数，`total.evicted` 记录淘汰替换路径，不能将后者直接解释为新日志写入失败。日志 Binder 的 `close()` 目前为空；内存快照不提供集中存储、检索接口或异常堆栈。详细指标见[日志说明](Fengluo-Monitor/Fengluo-Monitor-SDK/doc/日志记录以及指标器.md)-暂未上传。
+`total.offered` 记录直接 offer 成功次数，`total.evicted` 记录淘汰替换路径，不能将后者直接解释为新日志写入失败。日志 Binder 的 `close()` 目前为空；内存快照不提供集中存储、检索接口或异常堆栈。
 
 ## 构建与验证
 
@@ -353,7 +513,7 @@ mvn -pl Geteway,Fengluo-User -am compile
 3. 准备用户、角色、菜单及关联表，初始化管理员和 `/maple/...` 权限，确认权限缓存已发布。
 4. 编译所需服务：`mvn -pl Geteway,Fengluo-User -am compile`。
 
-**凭据与证书**：仓库内各 `bootstrap.yml` 带有本地开发用的数据库与消息队列示例口令（例如 `root`/`123456`），`Fengluo-Auth/auth-service/src/main/resources/application.yml` 中的 `ENCRYPT_KEY_STORE_PASSWORD` 也带有默认值。这些仅限本地开发，部署前必须通过环境变量或 Nacos 覆盖并轮换。JWT 证书库 `MapleFall.jks` 被 `.gitignore` 忽略（`*.jks`），需要自行生成，并通过 `ENCRYPT_KEY_STORE_LOCATION` 指定位置。
+**凭据与证书**：仓库内各 `bootstrap.yml` 带有本地开发用的数据库与消息队列示例口令（例如 `root`/`123456`），`Fengluo-Auth/auth-service/src/main/resources/application.yml` 中的 `ENCRYPT_KEY_STORE_PASSWORD` 也带有默认值。这些仅限本地开发，部署前必须通过环境变量或 Nacos 覆盖并轮换。JWT 证书库 `MapleFall.jks`，需要自行生成，并通过 `ENCRYPT_KEY_STORE_LOCATION` 指定位置。
 
 网关当前保留 `/maple/**` 前缀
 
@@ -373,15 +533,10 @@ server:
 上述路径依赖用户服务配置的 `/maple` context-path；网关保留此前缀。地址和端口以实际配置为准。登录需要验证码，不能只提交用户名和密码。
 
 ## 当前限制与后续方向
-- DynamicTP 的线程池注册表仍使用 JVM 级静态状态；TaskDispatch 的任务映射则是 `TaskManager` 实例级内存状态。
 - Spring 接入和核心实现仍在同一模块，后续计划拆分 Core 与 Starter。
-- 已注册线程池会参与模块的关闭管理，外部共享线程池应明确生命周期所有权。
-- ThreadPoolTaskExecutor 适配的是底层线程池；外层包装器配置字段不随底层修改自动同步。
 - 本地调参不代表跨实例同步；Nacos 下发、配置版本、实例应用结果与失败补偿待实现。
 - DynamicTP 自带自动配置清单仍引用 Starter 中的类，单独引入 DynamicTP 的装配边界需进一步梳理。
-- 异常指标使用异常消息作标签，存在标签基数增长风险；SDK 两份 MetricNames 也需要收敛维护。
 - Quartz 是当前 `MFTASK` 的执行引擎；中心化任务管理 API、集群协调/分片仍需建设。通知投递、集中监控和业务日志检索也尚未形成完整链路。
-- 鉴权只在网关完成：业务服务无二次校验，并无条件信任网关写入的 `user-info` 请求头；网关对免登录路径也不会清除客户端传入的该头。业务服务端口（如 10010）不应对外暴露，直连等同于可以伪造任意用户。
 - `Fengluo-TPAndTaskConfig` 当前配置为 `fl.auth.resource.enable: false`，其线程池与任务管理接口没有鉴权，不应暴露到不可信网络。
 - 网关鉴权过滤器通过阻塞式 `StringRedisTemplate` 访问 Redis，运行在响应式线程上；网关也会聚合所有服务实例元数据中上报的免登录路径。
 - 线程池快照经 Nacos 实例元数据上报，仅在应用就绪和配置更新后的定时刷新。
