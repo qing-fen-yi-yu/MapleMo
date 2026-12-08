@@ -1,4 +1,4 @@
-package com.guilu.quartz;
+package com.guilu.quartz.Job;
 
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.exception.BusinessException.TaskException;
@@ -15,12 +15,8 @@ import java.lang.reflect.Method;
 import java.time.LocalDateTime;
 
 @Slf4j
-public class MftaskJob implements Job {
-    /**
-     * @param context-任务中必须携带mftask参数并传入DispatchMFTask对象
-     */
-    @Override
-    public void execute(JobExecutionContext context) throws JobExecutionException {
+public abstract class AbstractMfJob implements Job {
+    public void executeTask(JobExecutionContext context) throws JobExecutionException {
         JobDataMap data = context.getMergedJobDataMap();
         Object raw = data.get(DataKey.MFTASK);
         if (!(raw instanceof DispatchMFTask mfTask)) {

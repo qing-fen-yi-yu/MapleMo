@@ -31,7 +31,7 @@ public class InstanceManager {
     @Getter
     private final String curAppName;
     @Getter
-    private final String curInstanceId;
+    private final String curInstanceConfig;
     private static final long ALIVE_TIME = 60000L;
 
     private final DiscoveryClient discoveryClient;
@@ -41,15 +41,15 @@ public class InstanceManager {
     private final Map<String, ServiceInstance> instanceMap = new ConcurrentHashMap<>();
 
     public InstanceManager(DiscoveryClient discoveryClient, Environment environment){
-        String instanceId1;
+        String instanceConfig;
         this.curAppName = environment.getProperty("spring.application.name");
         this.discoveryClient = discoveryClient;
         try {
-            instanceId1 = getServiceName(curAppName, InetAddress.getLocalHost().getHostAddress(), Integer.valueOf(Objects.requireNonNull(environment.getProperty("server.port"))));
+            instanceConfig = getServiceName(curAppName, InetAddress.getLocalHost().getHostAddress(), Integer.valueOf(Objects.requireNonNull(environment.getProperty("server.port"))));
         } catch (UnknownHostException e) {
-            instanceId1 = null;
+            instanceConfig = null;
         }
-        this.curInstanceId = instanceId1;
+        this.curInstanceConfig = instanceConfig;
     }
 
     @Scheduled(cron = "*/30 * * * * *")

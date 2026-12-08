@@ -1,6 +1,9 @@
 package com.guilu.controller.Task;
 
 
+import com.guilu.service.ITaskGroupRelationService;
+import com.guilu.service.ITaskGroupService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import org.springframework.web.bind.annotation.RestController;
@@ -14,7 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-10-12
  */
 @RestController
-@RequestMapping("/taskGroup")
+@RequestMapping("/task/group")
+@RequiredArgsConstructor
 public class TaskGroupController {
-
+    private final ITaskGroupRelationService groupRelationService;
+    private final ITaskGroupService groupService;
 }

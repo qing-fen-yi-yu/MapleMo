@@ -116,7 +116,7 @@ public class TaskManager {
         Object[] args = parseArgs(request.getParamsJson(), method);
 
         DispatchMFTask task = new DispatchMFTask(beanName, method, request.getTaskId(), args,
-                request.getParamsJson(), request.getCron(), request.getSchedulerType());
+                request.getParamsJson(), request.getCron(), request.getSchedulerType(),request.getConcurrencyType());
         task.setMethodName(methodName);
         task.setTarget(bean);
         task.setTriggerType(TriggerType.CRON);

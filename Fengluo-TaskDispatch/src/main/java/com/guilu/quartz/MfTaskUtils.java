@@ -1,8 +1,13 @@
 package com.guilu.quartz;
 
 import com.guilu.domain.DispatchMFTask;
+import com.guilu.enums.ConcurrencyType;
 import com.guilu.enums.TriggerType;
+import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.exception.BusinessException.TaskException;
+import com.guilu.quartz.Job.AbstractMfJob;
+import com.guilu.quartz.Job.DiableConMfTaskJob;
+import com.guilu.quartz.Job.MftaskJob;
 import com.guilu.utils.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.CronScheduleBuilder;
@@ -29,7 +34,8 @@ public final class MfTaskUtils {
     }
 
     public static JobDetail getJobDetail(DispatchMFTask task, JobDataMap jobDataMap) {
-        return JobBuilder.newJob(MftaskJob.class)
+        Class<? extends AbstractMfJob> jobClass = getJobClass(task.getConcurrencyType());
+        return JobBuilder.newJob(jobClass)
                 .withIdentity(new JobKey(task.getTaskId(), task.getGroup()))
                 .usingJobData(jobDataMap)
                 .build();
@@ -84,5 +90,17 @@ public final class MfTaskUtils {
                 .startNow()
                 .withSchedule(cronScheduleBuilder)
                 .build();
+    }
+
+    private static Class<? extends AbstractMfJob> getJobClass(ConcurrencyType concurrencyType) {
+        switch (concurrencyType) {
+            case ENEBLE ->  {
+                return MftaskJob.class;
+            }
+            case DISABLE ->   {
+                return DiableConMfTaskJob.class;
+            }
+        }
+        throw new BadDataException("并发策略不存在");
     }
 }

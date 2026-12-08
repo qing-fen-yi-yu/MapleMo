@@ -23,8 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import static com.guilu.constants.JwtConstants.AUTHORIZATION_HEADER;
-import static com.guilu.constants.JwtConstants.USER_HEADER;
+import static com.guilu.constants.JwtConstants.*;
 
 /***
  *
@@ -65,16 +64,17 @@ public class AccountAuthFilter implements GlobalFilter, Ordered {
         List<String> authHeaders = exchange.getRequest().getHeaders().get(AUTHORIZATION_HEADER);
         String token = authHeaders == null ? "" : authHeaders.get(0);
         Result<LoginUserDTO> r = authUtil.parseToken(token);
-
         // 4.如果用户是登录状态，更新请求头传递用户信息
         if (r.isLoginStatus()) {
             exchange = exchange.mutate()
-                    .request(builder ->
-                            builder.header(USER_HEADER, r.getData().getUserId().toString()))
+                    .request(builder -> builder
+                            .header(ROLE_HEADER,r.getData().getRoleId().toString())
+                            .header(USER_HEADER, r.getData().getUserId().toString()))
                     .build();
         }
         // 5.校验权限
         authUtil.checkAuth(antPath, r);
+
         // 6.放行
         return chain.filter(exchange);
     }

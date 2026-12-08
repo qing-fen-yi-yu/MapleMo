@@ -28,12 +28,12 @@ public class CaptchaUtils {
         return getImage(CaptchaUtil.createCircleCaptcha(width,height));
     }
     public static AbstractCaptcha getLine() {
-        return CaptchaUtil.createLineCaptcha(100,200);
+        return CaptchaUtil.createLineCaptcha(124,40);
     }
     public static AbstractCaptcha getShare(){
-        return CaptchaUtil.createShearCaptcha(100,200);
+        return CaptchaUtil.createShearCaptcha(124,40);
     }
     public static AbstractCaptcha getCircle(){
-        return CaptchaUtil.createCircleCaptcha(100,200);
+        return CaptchaUtil.createCircleCaptcha(124,40);
     }
 }

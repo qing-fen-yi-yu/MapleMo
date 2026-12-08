@@ -56,8 +56,8 @@ public class TaskExecution implements Serializable {
     /**
      * 实例ID
      */
-    @TableField("instance_id")
-    private String instanceId;
+    @TableField("instance_config")
+    private String instanceConfig;
 
     /**
      * 触发类型：CRON/SIMPLE/RETRY

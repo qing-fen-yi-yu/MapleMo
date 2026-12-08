@@ -37,7 +37,7 @@ public class ThreadPoolConfigController {
     }
     @ApiOperation("分页查询完成持久化的线程池配置")
     @GetMapping("/get/storage/page")
-    public Result<Page<ThreadPoolConfig>> pageQueryTpConfig(@RequestBody TPConfigPageQueryDto queryDto) {
+    public Result<Page<ThreadPoolConfig>> pageQueryTpConfig(TPConfigPageQueryDto queryDto) {
         return Result.success(tpConfigService.pageQuery(queryDto));
     }
     @ApiOperation("添加线程池配置")
@@ -47,7 +47,7 @@ public class ThreadPoolConfigController {
         return Result.success();
     }
     @ApiOperation("更新线程池配置")
-    @PostMapping("/updateTP")
+    @PutMapping("/updateTP")
     public Result<Void> updateTP(@RequestBody ThreadPoolConfig threadPoolConfig) {
         tpConfigService.updateTP(threadPoolConfig);
         return Result.success();

@@ -26,14 +26,14 @@ import static com.guilu.Constants.ClientConstant.Task.RECORDTASK;
  * @since 2026-10-12
  */
 @RestController
-@RequestMapping("/taskExecution")
+@RequestMapping("/task/execution")
 @RequiredArgsConstructor
 public class TaskExecutionController {
     private final TaskClient taskClient;
     private final ITaskExecutionService taskExecutionService;
     @GetMapping("getRecentlyRecord")
     @ApiOperation("获取最近的5分钟内的任务执行记录")
-    public Result<List<TaskExecution>> getRecentlyRecord(@RequestParam String service,String instanceConfig){
+    public Result<List<TaskExecution>> getRecentlyRecord(@RequestParam String service,@RequestParam(required = false) String instanceConfig){
         return Result.success(taskExecutionService.getRecentTaskExecRecord(taskClient.getRecord(service,instanceConfig)));
     }
     @GetMapping("/getRecordBy/{id}")

@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
 
+import com.guilu.enums.ConcurrencyType;
 import com.guilu.enums.TaskType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -68,7 +69,8 @@ public class TaskDefinition implements Serializable {
      */
     @TableField("status")
     private Integer status;
-
+    @TableField("concurrency_type")
+    private ConcurrencyType concurrencyType;
     /**
      * 优先级，数值越大优先级越高
      */

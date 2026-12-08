@@ -22,7 +22,7 @@ public class TaskExecutionQueryDto extends QueryPage {
     @FieldQuery
     private String serviceName;
     @FieldQuery
-    private String instanceId;
+    private String instanceConfig;
     @FieldQuery(queryName = "start_time")
     private LocalDateTime runStartTime;
     @FieldQuery(queryName = "end_time")

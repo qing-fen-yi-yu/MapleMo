@@ -231,7 +231,7 @@ public class TaskClient {
         if (instanceConfig == null || instanceConfig.isBlank()) {
             return true;
         }
-        return Objects.equals(instanceManager.getCurInstanceId(), instanceConfig);
+        return Objects.equals(instanceManager.getCurInstanceConfig(), instanceConfig);
     }
 
     /**

@@ -23,21 +23,21 @@ public class UserExceptionHandler {
 
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<Result<Void>> handleUnauthorized(UnauthorizedException e) {
-        log.warn("认证失败: {}", e.getMessage());
+        log.warn("认证失败", e);
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Result.error(codeOf(e, HttpStatus.UNAUTHORIZED.value()), e.getMessage()));
     }
 
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<Result<Void>> handleForbidden(ForbiddenException e) {
-        log.warn("权限不足: {}", e.getMessage());
+        log.warn("权限不足", e);
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Result.error(codeOf(e, HttpStatus.FORBIDDEN.value()), e.getMessage()));
     }
 
     @ExceptionHandler(GlobalException.class)
     public ResponseEntity<Result<Void>> handleGlobal(GlobalException e) {
-        log.warn("业务异常: {}", e.getMessage());
+        log.error("业务异常", e);
         return ResponseEntity.badRequest()
                 .body(Result.error(codeOf(e, FAILED), e.getMessage()));
     }

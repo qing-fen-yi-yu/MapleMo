@@ -24,7 +24,7 @@ public class RequestIdRelayFilter implements GlobalFilter, Ordered {
         if (requestId == null || requestId.isEmpty()) {
             requestId = UUID.randomUUID().toString();
         }
-        log.info("添加请求头：{}",requestId);
+        log.trace("添加请求头：{}",requestId);
         String path = exchange.getRequest().getPath().toString();
         final String finalRequestId = requestId;
 
@@ -39,9 +39,6 @@ public class RequestIdRelayFilter implements GlobalFilter, Ordered {
             }
         }).build();
 
-//        if (log.isDebugEnabled()) {
-//            log.debug("gateway relay requestId = {}, path = {}", finalRequestId, path);
-//        }
 
         // 4. 写入 Reactor Context，供下游 filter / 日志框架使用
         return chain.filter(mutated)

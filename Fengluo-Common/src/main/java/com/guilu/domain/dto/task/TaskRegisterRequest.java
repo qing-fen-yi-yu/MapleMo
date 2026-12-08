@@ -1,5 +1,6 @@
 package com.guilu.domain.dto.task;
 
+import com.guilu.enums.ConcurrencyType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -29,4 +30,5 @@ public class TaskRegisterRequest implements Serializable {
     private String paramsJson;
     /** 调度器名称 */
     private String schedulerType;
+    private ConcurrencyType concurrencyType;
 }

@@ -37,7 +37,7 @@ public class MfTaskRegister extends AbstractTaskRegister implements BeanPostProc
                 validMethodToRegis(method);
                 String taskId = createTaskId(beanName, method, annotation.name(), annotation.value());
                 DispatchMFTask dispatchMFTask = new DispatchMFTask(beanName, method, taskId, null, "",
-                        annotation.cron(), annotation.schedulerType());
+                        annotation.cron(), annotation.schedulerType(),annotation.concurrencyType());
                 dispatchMFTask.setMethodName(method.getName());
                 dispatchMFTask.setTarget(bean);
                 if (annotation.startup() && !StringUtils.isBlank(annotation.cron())) {

@@ -2,6 +2,7 @@ package com.guilu.domain;
 
 import com.guilu.Event.TaskExecutionEvent;
 import com.guilu.EventPublisher.AbstractEventPublisher;
+import com.guilu.enums.ConcurrencyType;
 import com.guilu.enums.TriggerType;
 import com.guilu.exception.BusinessException.TaskException;
 import com.guilu.quartz.constants.GroupName;
@@ -52,10 +53,13 @@ public class DispatchMFTask extends Task {
     @Getter
     @Setter
     private Object target;
+    @Setter
+    @Getter
+    private ConcurrencyType concurrencyType;
 
     public DispatchMFTask(String beanName, Method method, String taskId,
                           Object[] args, String paramsJson, String cron,
-                          String schedulerType) {
+                          String schedulerType,ConcurrencyType concurrencyType) {
         super(taskId, method);
         this.beanName = beanName;
         this.args = args == null ? new Object[0] : args.clone();
@@ -64,6 +68,7 @@ public class DispatchMFTask extends Task {
         this.jobKey = new JobKey(taskId, GroupName.DEFAULT);
         this.cron = cron;
         this.schedulerType = StringUtils.isBlank(schedulerType) ? "DEFAULT" : schedulerType;
+        this.concurrencyType = concurrencyType;
     }
 
     /**

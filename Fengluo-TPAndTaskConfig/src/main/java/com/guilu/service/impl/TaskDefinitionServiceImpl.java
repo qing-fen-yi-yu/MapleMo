@@ -50,17 +50,17 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         }
     }
     @Override
-    public List<TaskExecutionVo> runTask(Long id, String instanceId,String service, Boolean test) {
-        return taskClient.runTask(getById(id).getTaskName(), service,instanceId, test);
+    public List<TaskExecutionVo> runTask(Long id, String instanceConfig,String service, Boolean test) {
+        return taskClient.runTask(getById(id).getTaskName(), service,instanceConfig, test);
     }
     @Override
-    public List<String> getWaitTask(String service,String instanceId) {
-        return taskClient.getWaitTask(service,instanceId);
+    public List<String> getWaitTask(String service,String instanceConfig) {
+        return taskClient.getWaitTask(service,instanceConfig);
     }
 
     @Override
-    public List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceId) {
-        return taskClient.getScheduleTasks(service,instanceId);
+    public List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceConfig) {
+        return taskClient.getScheduleTasks(service,instanceConfig);
     }
 
     @Override
@@ -116,7 +116,7 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         String methodName = handler.substring(sep + 1).trim();
         DispatchMFTask task = new DispatchMFTask(
                 beanName, null, String.valueOf(def.getTaskName()),
-                null,def.getParamsJson(), cron, def.getSchedulerType());
+                null,def.getParamsJson(), cron, def.getSchedulerType(),def.getConcurrencyType());
         task.setTriggerType(TriggerType.CRON);
         task.setMethodName(methodName);
         return task;

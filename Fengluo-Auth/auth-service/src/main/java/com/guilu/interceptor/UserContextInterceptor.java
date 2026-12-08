@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import static com.guilu.constants.JwtConstants.ROLE_HEADER;
 import static com.guilu.constants.JwtConstants.USER_HEADER;
 
 /**

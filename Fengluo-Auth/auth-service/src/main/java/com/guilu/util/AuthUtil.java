@@ -80,9 +80,9 @@ public class AuthUtil {
         }
         // 1.判断是否是需要权限的路径
         String matchPath = findMatchPath(antPath);
-        if(matchPath == null){
-            throw new ForbiddenException(FORBIDDEN);
-        }
+//        if(matchPath == null){
+//            throw new ForbiddenException(FORBIDDEN);
+//        }
         // 2.判断是否登录成功
         if(!r.isLoginStatus()){
             // 未登录，直接报错
@@ -90,7 +90,9 @@ public class AuthUtil {
         }
         // 3.获取当前路径所需权限
         PrivilegeRoleDTO pathPrivilege = findPathPrivilege(matchPath);
-
+        if(pathPrivilege == null){
+            return;
+        }
         // 4.权限判断
         Set<Long> requiredRoles = pathPrivilege.getRoles();
         if (!CollectionUtil.contains(requiredRoles, r.getData().getRoleId())) {
@@ -137,7 +139,7 @@ public class AuthUtil {
             this.privileges = newPrivileges;
             this.paths = newPaths;
             this.privilegeVersion = version;
-            log.debug("权限缓存刷新完成, version={}, 共 {} 条", version, newPaths.size());
+            log.trace("权限缓存刷新完成, version={}, 共 {} 条", version, newPaths.size());
         } catch (Exception e) {
             log.error("刷新权限缓存失败", e);
         }

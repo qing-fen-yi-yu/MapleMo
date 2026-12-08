@@ -11,7 +11,7 @@
  Target Server Version : 80411
  File Encoding         : 65001
 
- Date: 06/12/2026 23:23:48
+ Date: 08/12/2026 22:16:20
 */
 
 SET NAMES utf8mb4;
@@ -26,6 +26,7 @@ CREATE TABLE `task_definition`  (
   `task_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '任务名称',
   `task_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '任务类型',
   `handler` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '任务处理类',
+  `concurrency_type` int(0) NOT NULL DEFAULT 0 COMMENT '并发策略',
   `scheduler_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `cron_expression` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT 'Cron表达式',
   `status` tinyint(0) UNSIGNED NOT NULL DEFAULT 1 COMMENT '任务状态：0禁用，1启用',
@@ -63,12 +64,12 @@ CREATE TABLE `task_execution`  (
   `group_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '任务组ID',
   `handler` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '处理者',
   `service_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '服务名',
-  `instance_id` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '实例ID',
+  `instance_config` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '实例配置',
   `trigger_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '触发类型：CRON/SIMPLE/RETRY',
   `scheduled_at` datetime(3) NULL DEFAULT NULL COMMENT '计划触发时间',
   `start_time` datetime(3) NULL DEFAULT NULL COMMENT '开始时间',
   `end_time` datetime(3) NULL DEFAULT NULL COMMENT '结束时间',
-  `duration_msg` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '执行耗时，单位毫秒',
+  `duration_ms` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '执行耗时，单位毫秒',
   `duration_res` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL COMMENT '执行结果',
   `status` tinyint(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '执行状态：0成功，1失败，2超时',
   `retry_count` int(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '当前重试次数',
@@ -80,7 +81,7 @@ CREATE TABLE `task_execution`  (
   INDEX `idx_task_execution_task_start`(`task_id`, `start_time`) USING BTREE,
   INDEX `idx_task_execution_group_start`(`group_id`, `start_time`) USING BTREE,
   INDEX `idx_task_execution_status_start`(`status`, `start_time`) USING BTREE,
-  INDEX `idx_task_execution_service_instance`(`service_name`, `instance_id`) USING BTREE
+  INDEX `idx_task_execution_service_instance`(`service_name`, `instance_config`) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '任务执行信息' ROW_FORMAT = Dynamic;
 
 -- ----------------------------

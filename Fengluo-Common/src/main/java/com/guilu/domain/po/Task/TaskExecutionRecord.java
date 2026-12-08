@@ -32,7 +32,7 @@ public class TaskExecutionRecord implements Serializable {
     private String groupId;
     private String handler;
     private String serviceName;
-    private String instanceId;
+    private String instanceConfig;
     private String triggerType;
     private LocalDateTime scheduledAt;
     private LocalDateTime startTime;

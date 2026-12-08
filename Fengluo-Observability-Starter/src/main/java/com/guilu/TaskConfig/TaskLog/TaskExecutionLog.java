@@ -10,7 +10,6 @@ import com.guilu.domain.vo.TaskExecutionVo;
 import com.guilu.enums.TaskExecutionStatus;
 import com.guilu.exception.GlobalException;
 import com.guilu.instance.InstanceManager;
-import com.guilu.quartz.MftaskJob;
 import com.guilu.serverClient.client.TaskClient;
 import com.guilu.utils.JsonUtils;
 import jakarta.annotation.PreDestroy;
@@ -87,7 +86,7 @@ public class TaskExecutionLog {
         Throwable throwable = event.getThrowable();
         Object invokeRes = event.getInvokeRes();
         String curService = instanceManager.getCurAppName();
-        String curInstanceId = instanceManager.getCurInstanceId();
+        String curInstanceConfig = instanceManager.getCurInstanceConfig();
         long durationMs = Duration.between(start, end).toMillis();
         Object handler = event.getHandler();
         String method = event.getMethod();
@@ -97,7 +96,7 @@ public class TaskExecutionLog {
                 .durationMs(durationMs)
                 .handler(handler.getClass().getName() + "#" + method)
                 .serviceName(curService)
-                .instanceId(curInstanceId)
+                .instanceConfig(curInstanceConfig)
                 .status(getStatus(throwable))
                 .durationRes(invokeRes != null ? JsonUtils.parse(invokeRes).toJSONString(0) : "")
                 .build();
@@ -208,8 +207,8 @@ public class TaskExecutionLog {
             if (!publishRecord(snapshot)) {
                 try {
                     String ts = LocalDateTime.now().format(FILE_TS);            // yyyyMMdd_HHmmss
-                    String safeInstanceId = sanitizeFileName(instanceManager.getCurInstanceId());
-                    Path target = Paths.get(writePath + "/" + safeInstanceId + "_" + ts + ".json");
+                    String safeInstanceConfig = sanitizeFileName(instanceManager.getCurInstanceConfig());
+                    Path target = Paths.get(writePath + "/" + safeInstanceConfig + "_" + ts + ".json");
                     File file = FileUtil.touch(target.toFile());
                     FileUtil.appendString(
                             JsonUtils.parse(snapshot).toJSONString(4),

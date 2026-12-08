@@ -1,5 +1,6 @@
 package com.guilu.annotation;
 
+import com.guilu.enums.ConcurrencyType;
 import org.springframework.core.annotation.AliasFor;
 
 import java.lang.annotation.ElementType;
@@ -19,4 +20,5 @@ public @interface MFTask {
     //默认不自动启动任务
     boolean startup() default false;
     String schedulerType() default "DEFAULT";
+    ConcurrencyType concurrencyType() default ConcurrencyType.ENEBLE;
 }

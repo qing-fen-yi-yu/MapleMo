@@ -47,17 +47,18 @@ public class SysMenuServiceImpl extends ServiceImpl<SysMenuMapper, SysMenu> impl
     @Cacheable(value = "menuTree",key = "#rId")
     @Override
     public List<MenuVO> getRoleMenu(Long rId) {
-        if(rId == 2108231305419702273L){
-            Long roleId = urMapper.getRoleById(rId);
-            SysRole role = roleMapper.selectById(roleId);
+        if(rId != 1L){
+            SysRole role = roleMapper.selectById(rId);
             if(role == null){
                 throw new BadDataException(ResultInfo.Msg.INVALID_USER_TYPE);
             }
-            List<Long> menuIds = rmMapper.selectMenuIdsByRoleId(roleId);
+            List<Long> menuIds = rmMapper.selectMenuIdsByRoleId(rId);
             List<SysMenu> sysMenus = baseMapper.selectByIds(menuIds);
             return createMenuTree(BeanUtils.copyList(sysMenus,MenuVO.class),0L);
         } else {
-            List<SysMenu> menus = baseMapper.selectList(lambdaQuery().eq(SysMenu::getDeleted,0));
+            List<SysMenu> menus = lambdaQuery()
+                    .eq(SysMenu::getDeleted, 0)
+                    .list();
             return createMenuTree(BeanUtils.copyList(menus,MenuVO.class),0L);
         }
     }

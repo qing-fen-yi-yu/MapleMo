@@ -18,11 +18,11 @@ public interface ITaskDefinitionService extends IService<TaskDefinition> {
 
     void addTaskDefinition(TaskDefinition taskDefinition);
 
-    List<TaskExecutionVo> runTask(Long id, String instanceId,String service, Boolean test);
+    List<TaskExecutionVo> runTask(Long id, String instanceConfig,String service, Boolean test);
 
-    List<String> getWaitTask(String service, String instanceId);
+    List<String> getWaitTask(String service, String instanceConfig);
 
-    List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceId);
+    List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceConfig);
 
     Boolean cancelTaskByName(String taskId, String service, String instanceConfig);
 }

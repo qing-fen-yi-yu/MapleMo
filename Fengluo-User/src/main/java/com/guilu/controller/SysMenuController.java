@@ -7,15 +7,16 @@ import com.guilu.domain.dto.MenuRequest;
 import com.guilu.domain.dto.query.MenuQuery;
 import com.guilu.domain.po.SysMenu;
 import com.guilu.domain.vo.MenuVO;
-import com.guilu.service.AccountService;
 import com.guilu.service.ISysMenuService;
 import io.swagger.annotations.ApiOperation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
+
+import static com.guilu.constants.JwtConstants.ROLE_HEADER;
 
 /**
  * <p>
@@ -25,17 +26,16 @@ import java.util.List;
  * @author 归鹭
  * @since 2026-09-25
  */
+@Slf4j
 @RestController
 @RequestMapping("/menu")
 @RequiredArgsConstructor
 public class SysMenuController {
-    private final AccountService accountService;
     private final ISysMenuService menuService;
     @ApiOperation("获取用户菜单")
     @GetMapping("/get/menu/byRole")
     public Result<List<MenuVO>> getByRole(HttpServletRequest request){
-        Long roleId = accountService.getRoleId(request);
-        return Result.success(menuService.getRoleMenu(roleId));
+        return Result.success(menuService.getRoleMenu(Long.parseLong(request.getHeader(ROLE_HEADER))));
     }
     @ApiOperation("添加用户菜单")
     @PostMapping("/add/menu")
@@ -63,7 +63,7 @@ public class SysMenuController {
     }
     @ApiOperation("分页获取菜单数据")
     @GetMapping("/page/query/menu")
-    public Result<Page<SysMenu>> pageQueryMenu(@RequestBody MenuQuery menuQuery){
+    public Result<Page<SysMenu>> pageQueryMenu(MenuQuery menuQuery){
         return Result.success(menuService.pageQueryMenu(menuQuery));
     }
 }

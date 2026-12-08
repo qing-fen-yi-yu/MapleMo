@@ -26,7 +26,11 @@ spring:
         - id: user
           uri: lb://UserApplication
           predicates:
-            - Path=/maple/**
+            - Path=/maple/menu/**,/maple/user/**,/maple/role/**,/maple/userRole/**
+        - id: task
+          uri: lb://TaskTpConfigApplication
+          predicates:
+            - Path=/maple/task/**,/maple/threadPoolConfigAndSnapshot/**,/maple/threadPoolConfigSnapshot/**
       globalcors:
         add-to-simple-url-handler-mapping: true
         corsConfigurations:

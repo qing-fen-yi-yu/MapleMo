@@ -1,7 +1,6 @@
 package com.guilu.controller.Task;
 
 
-import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.Result;
 import com.guilu.domain.po.TaskDefinition;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
@@ -10,9 +9,7 @@ import com.guilu.service.ITaskDefinitionService;
 import io.swagger.annotations.ApiOperation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
-import java.util.Set;
 
 /**
  * <p>
@@ -23,7 +20,7 @@ import java.util.Set;
  * @since 2026-10-12
  */
 @RestController
-@RequestMapping("/taskDefinition")
+@RequestMapping("/task/definition")
 @RequiredArgsConstructor
 public class TaskDefinitionController {
     private final ITaskDefinitionService taskDefinitionService;
@@ -47,9 +44,9 @@ public class TaskDefinitionController {
     }
     @ApiOperation("根据任务Id执行任务")
     @PostMapping("run/task/{id}")
-    public Result<List<TaskExecutionVo>> runTask(@PathVariable Long id, @RequestParam String instanceId,
+    public Result<List<TaskExecutionVo>> runTask(@PathVariable Long id, @RequestParam String instanceConfig,
             @RequestParam String service,@RequestParam Boolean test){
-        return Result.success(taskDefinitionService.runTask(id,instanceId,service,test));
+        return Result.success(taskDefinitionService.runTask(id,instanceConfig,service,test));
     }
     @ApiOperation("根据taskId取消任务")
     @PostMapping("cancel")
@@ -58,12 +55,12 @@ public class TaskDefinitionController {
     }
     @ApiOperation("获取当前等待运行的任务")
     @PostMapping("/get/wait/task")
-    public Result<List<String>> getWaitTask(@RequestParam String service, @RequestParam String instanceId){
-        return Result.success(taskDefinitionService.getWaitTask(service,instanceId));
+    public Result<List<String>> getWaitTask(@RequestParam String service, @RequestParam String instanceConfig){
+        return Result.success(taskDefinitionService.getWaitTask(service,instanceConfig));
     }
     @GetMapping("/get/scheduled/task")
     @ApiOperation("获取spring调度任务")
-    public Result<List<SpringScheduledTaskDfiVo>> getScheduledScanTasks(@RequestParam String service,@RequestParam String instanceId){
-        return Result.success(taskDefinitionService.getScheduledScanTask(service,instanceId));
+    public Result<List<SpringScheduledTaskDfiVo>> getScheduledScanTasks(@RequestParam String service,@RequestParam String instanceConfig){
+        return Result.success(taskDefinitionService.getScheduledScanTask(service,instanceConfig));
     }
 }
