@@ -23,6 +23,7 @@ import org.springframework.boot.autoconfigure.quartz.QuartzAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 
@@ -43,7 +44,7 @@ public class TaskDispatchConfig {
 
     @Bean
     @Conditional(TaskDispatchTypeCondition.MFTask.class)
-    public static MfTaskRegister mfTaskRegister(TaskManager taskManager) {
+    public static MfTaskRegister mfTaskRegister(@Lazy TaskManager taskManager) {
         return new MfTaskRegister(taskManager);
     }
 
@@ -68,7 +69,7 @@ public class TaskDispatchConfig {
     }
 
     @Bean
-    public static TaskService taskService(TaskManager taskManager, TaskExecutionLog taskExecutionLog) {
+    public TaskService taskService(TaskManager taskManager, TaskExecutionLog taskExecutionLog) {
         return new TaskService(taskManager, taskExecutionLog);
     }
 
