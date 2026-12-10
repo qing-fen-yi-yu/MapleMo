@@ -2,6 +2,7 @@ package com.guilu.mapper;
 
 import com.guilu.domain.po.TaskGroupRelation;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
@@ -15,4 +16,6 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface TaskGroupRelationMapper extends BaseMapper<TaskGroupRelation> {
 
+    @Delete("delete from `task_group_relation` where `group_id` = #{groupId};")
+    void removeGroupId(Long groupId);
 }

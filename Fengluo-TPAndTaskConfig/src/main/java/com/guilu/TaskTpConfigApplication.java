@@ -16,7 +16,7 @@ import java.net.UnknownHostException;
 @MapperScan("com.guilu.mapper")
 @EnableAsync
 @EnableScheduling
-@EnableAspectJAutoProxy
+@EnableAspectJAutoProxy(exposeProxy = true)
 @Slf4j
 @SpringBootApplication
 public class TaskTpConfigApplication {

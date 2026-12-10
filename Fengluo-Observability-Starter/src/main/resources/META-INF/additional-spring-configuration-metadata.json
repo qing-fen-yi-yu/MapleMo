@@ -143,6 +143,11 @@
       "type": "java.lang.Boolean",
       "description": "是否记录scheduled任务",
       "defaultValue": false
+    },{
+      "name": "task.dispatch.log.capacity",
+      "type": "java.lang.Integer",
+      "description": "日志记录队列容量",
+      "defaultValue": 200
     }
   ]
 }

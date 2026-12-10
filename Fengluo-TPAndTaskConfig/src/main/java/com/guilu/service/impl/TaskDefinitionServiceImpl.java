@@ -51,7 +51,7 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
     }
     @Override
     public List<TaskExecutionVo> runTask(Long id, String instanceConfig,String service, Boolean test) {
-        return taskClient.runTask(getById(id).getTaskName(), service,instanceConfig, test);
+        return taskClient.runTask(getById(id).getTaskName(), instanceConfig,service, test);
     }
     @Override
     public List<String> getWaitTask(String service,String instanceConfig) {

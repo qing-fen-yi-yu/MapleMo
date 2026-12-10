@@ -15,7 +15,7 @@ public interface ClientConstant {
         String GETSCHEDULEDTASK = TASK + "/get/scheduled/task";
         String REGISTERTASK = TASK + "/register";
         String GETLOGRECORD = TASK + "/getLogRecord";
-        String RECORDTASK = "/addRecord";
+        String RECORDTASK = "/task/execution/addRecord";
     }
 
     interface Pool {

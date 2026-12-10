@@ -1,12 +1,26 @@
 package com.guilu.controller.Task;
 
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.guilu.constants.ResultInfo;
+import com.guilu.domain.Result;
+import com.guilu.domain.dto.query.TaskGroupQueryDto;
+import com.guilu.domain.po.TaskGroup;
+import com.guilu.domain.po.TaskGroupRelation;
+import com.guilu.domain.query.QueryPage;
+import com.guilu.domain.vo.TaskGroupDetailVO;
+import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.service.ITaskGroupRelationService;
 import com.guilu.service.ITaskGroupService;
+import com.guilu.utils.BeanUtils;
+import com.guilu.utils.CollUtils;
+import io.swagger.annotations.ApiOperation;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.*;
 
-import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -22,4 +36,83 @@ import org.springframework.web.bind.annotation.RestController;
 public class TaskGroupController {
     private final ITaskGroupRelationService groupRelationService;
     private final ITaskGroupService groupService;
+    @PostMapping("/add/group")
+    @ApiOperation("添加任务组")
+    public Result<Void> addTaskGroup(@Valid @RequestBody TaskGroup taskGroup){
+        groupService.save(taskGroup);
+        return Result.success();
+    }
+    @PostMapping("/add/task/toGroup")
+    @ApiOperation("关联任务组")
+    public Result<Void> addTaskToGroup(@RequestBody TaskGroupRelation taskGroupRelation){
+        if(groupRelationService.validTaskRelation(taskGroupRelation)){
+            groupRelationService.save(taskGroupRelation);
+        }
+        return Result.success();
+    }
+    @PutMapping("/update/task/group")
+    @ApiOperation("更新任务组信息")
+    public Result<Void> updateTaskGroup(@RequestBody TaskGroup taskGroup){
+        if (taskGroup.getId() == null) {
+            throw new BadDataException(ResultInfo.Msg.REQUEST_PARAM_ILLEGAL);
+        }
+        groupService.updateById(taskGroup);
+        return Result.success();
+    }
+    @PutMapping("/update/task/relationById")
+    @ApiOperation("更新组关联信息")
+    public Result<Void> updateTaskRelation(@RequestBody TaskGroupRelation taskGroupRelation){
+        if(taskGroupRelation.getId() == null) {
+            throw new BadDataException(ResultInfo.Msg.REQUEST_PARAM_ILLEGAL);
+        }
+        if(groupRelationService.validTaskRelation(taskGroupRelation)) {
+            groupRelationService.updateById(taskGroupRelation);
+        }
+        return Result.success();
+    }
+    @GetMapping("/get/detail/{groupId}")
+    @ApiOperation("根据groupId获取详细信息")
+    public Result<TaskGroupDetailVO> getGroupDetail(@PathVariable Long groupId){
+        TaskGroup taskGroup = groupService.lambdaQuery()
+                .eq(TaskGroup::getId, groupId).eq(TaskGroup::getDeleted, 0).one();
+        List<TaskGroupRelation> relations = groupRelationService.lambdaQuery()
+                .eq(TaskGroupRelation::getGroupId, groupId).list();
+        TaskGroupDetailVO res = BeanUtils.toBean(taskGroup, TaskGroupDetailVO.class);
+        res.setTaskRelations(relations);
+        return Result.success(res);
+    }
+    @DeleteMapping("/delete/{groupId}")
+    @ApiOperation("根据groupId删除")
+    public Result<Void> deleteGroupById(@PathVariable Long groupId){
+        boolean b = groupService.removeById(groupId);
+        if(b){
+            groupRelationService.removeGroupId(groupId);
+        }
+        return Result.success();
+    }
+
+    @PostMapping("page/query")
+    @ApiOperation("分页查询")
+    public Result<Page<TaskGroupDetailVO>> pageQuery(@RequestBody TaskGroupQueryDto taskGroupQueryDto){
+        QueryPage page = taskGroupQueryDto.getPage();
+        Page<TaskGroup> groupPage = groupService.page(new Page<>(page.getCurrent(),page.getPageSize()),
+                groupService.createGroupQueryWrapper(taskGroupQueryDto));
+        Page<TaskGroupDetailVO> res = new Page<>(groupPage.getCurrent(),groupPage.getSize(),groupPage.getTotal());
+        if(res.getTotal() == 0L){
+            return Result.success(res);
+        }
+        List<TaskGroup> records = groupPage.getRecords();
+        //根据group查询对应关联信息
+        List<TaskGroupDetailVO> taskGroupDetailVOS = BeanUtils.copyList(records, TaskGroupDetailVO.class);
+        List<Long> groupId = taskGroupDetailVOS.stream().map(TaskGroupDetailVO::getId).toList();
+        Map<Long,List<TaskGroupRelation>> relaMaps = groupRelationService.queryList(taskGroupQueryDto,groupId);
+        if(CollUtils.isNotEmpty(relaMaps)){
+            for (TaskGroupDetailVO taskGroupDetailVO : taskGroupDetailVOS) {
+                taskGroupDetailVO.setTaskRelations(relaMaps.get(taskGroupDetailVO.getId()));
+            }
+        }
+
+        res.setRecords(taskGroupDetailVOS);
+        return Result.success(res);
+    }
 }

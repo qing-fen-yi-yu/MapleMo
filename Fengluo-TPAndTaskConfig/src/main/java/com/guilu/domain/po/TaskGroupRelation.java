@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
+
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -35,12 +37,14 @@ public class TaskGroupRelation implements Serializable {
     /**
      * 任务组ID
      */
+    @NotNull
     @TableField("group_id")
     private Long groupId;
 
     /**
      * 任务ID
      */
+    @NotNull
     @TableField("task_id")
     private Long taskId;
 

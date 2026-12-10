@@ -1,7 +1,11 @@
 package com.guilu.service;
 
+import com.guilu.domain.dto.query.TaskGroupQueryDto;
 import com.guilu.domain.po.TaskGroupRelation;
 import com.baomidou.mybatisplus.extension.service.IService;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -13,4 +17,9 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface ITaskGroupRelationService extends IService<TaskGroupRelation> {
 
+    boolean validTaskRelation(TaskGroupRelation taskGroupRelation);
+
+    void removeGroupId(Long groupId);
+
+    Map<Long,List<TaskGroupRelation>> queryList(TaskGroupQueryDto taskGroupQueryDto, List<Long> groupId);
 }
