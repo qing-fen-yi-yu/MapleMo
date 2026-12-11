@@ -150,6 +150,7 @@ public class InstanceManager {
         return instances;
     }
     public List<ServiceInstance> getInstance(String service, String instanceConfig) {
+
         if (instanceConfig == null || instanceConfig.isBlank()) {
             return getInstance(service, null, null);
         }

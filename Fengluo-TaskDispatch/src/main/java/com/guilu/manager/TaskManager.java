@@ -203,7 +203,7 @@ public class TaskManager {
         }
         try {
             // 尚未进入调度器的任务没有 Job 可取消，直接从注册表移除即可
-            boolean cancel = mfTask.getScheduler() == null || mfTask.cancel();
+            boolean cancel = cancelMfTask(mfTask);
             if (cancel) {
                 mfTasks.remove(taskId, mfTask);
                 cancelTasks.put(taskId, mfTask);
@@ -214,6 +214,17 @@ public class TaskManager {
             log.error("取消任务失败", e);
         }
         return false;
+    }
+    public boolean cancelMfTaskByTaskId(String taskId){
+        DispatchMFTask mfTask = getMFTaskByName(taskId);
+        if(mfTask == null) {
+            log.warn("不存在该任务");
+            return false;
+        }
+        return cancelMfTask(mfTask);
+    }
+    private boolean cancelMfTask(DispatchMFTask mfTask){
+        return mfTask.getScheduler() == null || mfTask.cancel();
     }
 
     public TaskExecutionVo testTask(String taskId) {

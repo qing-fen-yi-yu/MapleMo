@@ -63,8 +63,8 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
     }
 
     @Override
-    public Boolean cancelTaskByName(String taskId, String service, String instanceConfig) {
-        return taskClient.removeMFTaskByName(taskId,service,instanceConfig);
+    public Boolean cancelTaskByName(String taskId, Boolean isRemove, String service, String instanceConfig) {
+        return taskClient.cancelMFTaskByName(taskId,isRemove,service,instanceConfig);
     }
 
     @Transactional
@@ -78,7 +78,7 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         String taskName = byId.getTaskName();
         String service = byId.getService();
         String instanceConfig = byId.getInstanceConfig();
-        Boolean b = taskClient.removeMFTaskByName(taskName,service,instanceConfig);
+        Boolean b = taskClient.cancelMFTaskByName(taskName,true,service,instanceConfig);
         if(!b){
             throw new TaskException("任务取消失败");
         }

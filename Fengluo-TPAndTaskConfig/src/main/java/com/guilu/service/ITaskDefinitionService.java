@@ -24,5 +24,5 @@ public interface ITaskDefinitionService extends IService<TaskDefinition> {
 
     List<SpringScheduledTaskDfiVo> getScheduledScanTask(String service,String instanceConfig);
 
-    Boolean cancelTaskByName(String taskId, String service, String instanceConfig);
+    Boolean cancelTaskByName(String taskId, Boolean isRemove,String service, String instanceConfig);
 }

@@ -75,9 +75,10 @@ public class TaskDispatchConfig {
 
     @Bean
     public TaskExecutionLog taskExecutionLog(InstanceManager instanceManager,TaskClient taskClient,
-                                             @Value("${task.dispatch.unrecord.filepath:./logs/TaskLogs}") String filePath) {
+                                             @Value("${task.dispatch.unrecord.filepath:./logs/TaskLogs}") String filePath,
+                                             @Value("${task.dispatch.log.capacity:200}") Integer logCapacity) {
         return new TaskExecutionLog(instanceManager,taskClient,
-                Paths.get(filePath).toAbsolutePath().normalize());
+                Paths.get(filePath).toAbsolutePath().normalize(),logCapacity);
     }
 
     @Bean

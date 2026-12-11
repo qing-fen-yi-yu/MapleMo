@@ -1,9 +1,7 @@
 package com.guilu.serverClient.client;
 
 import com.guilu.Constants.ClientConstant.Task;
-import com.guilu.domain.dto.task.TaskIdRequest;
-import com.guilu.domain.dto.task.TaskRegisterRequest;
-import com.guilu.domain.dto.task.TaskRunRequest;
+import com.guilu.domain.dto.task.*;
 import com.guilu.domain.po.Task.TaskExecutionLogRecord;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
 import com.guilu.domain.vo.TaskExecutionVo;
@@ -23,7 +21,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
@@ -35,7 +32,7 @@ public class TaskClient {
             };
     private static final ParameterizedTypeReference<Boolean> BOOLEAN_RESPONSE =
             ParameterizedTypeReference.forType(Boolean.class);
-    private static final ParameterizedTypeReference<Set<String>> WAIT_TASK_RESPONSE =
+    private static final ParameterizedTypeReference<List<String>> WAIT_TASK_RESPONSE =
             new ParameterizedTypeReference<>() {
             };
     private static final ParameterizedTypeReference<List<SpringScheduledTaskDfiVo>> SCHEDULED_TASK_RESPONSE =
@@ -55,20 +52,148 @@ public class TaskClient {
     private final TaskManager taskManager;
 
     public boolean registerTask(TaskRegisterRequest request, String service, String instanceConfig) {
-        validInstanceConfig(instanceConfig);
         if (isCurrentInstance(service, instanceConfig)) {
             return taskManager.register(request);
         }
-        List<ServiceInstance> instances = requireInstances(instanceManager.getInstance(service, instanceConfig), service);
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
         return webDispatchClient.validResult(
                 webDispatchClient.postDispatch(instances, request, service, webDispatchClient.path(Task.REGISTERTASK)));
     }
 
     public List<TaskExecutionVo> runTask(String taskId, String instanceConfig, String service, Boolean test) {
-        validInstanceConfig(instanceConfig);
-        List<ServiceInstance> instances = requireInstances(instanceManager.getInstance(service, instanceConfig), service);
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
         List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
                 instances, new TaskRunRequest(taskId, test), service, webDispatchClient.path(Task.RUN), RUN_RESPONSE);
+        return parseTaskExecutionVO(futures);
+    }
+
+    public Boolean cancelMFTaskByName(String taskId, Boolean isRemove ,String service, String instanceConfig) {
+        if (isCurrentInstance(service, instanceConfig)) {
+            if(isRemove)
+                return taskManager.removeMFTaskByName(taskId);
+            return taskManager.cancelMfTaskByTaskId(taskId);
+        }
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
+        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
+                instances, new TaskCancelRequest(taskId,isRemove), service, webDispatchClient.path(Task.CANCEL), BOOLEAN_RESPONSE);
+       return parseCancelRes(futures);
+    }
+
+    public List<String> getWaitTask(String service, String instanceConfig) {
+        if (isCurrentInstance(service, instanceConfig)) {
+            return taskManager.getWaitTask().stream().map(com.guilu.domain.Task::getTaskId).toList();
+        }
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
+        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
+                instances, null, service, webDispatchClient.path(Task.GETWAITTASK), WAIT_TASK_RESPONSE);
+        List<String> result = new ArrayList<>();
+        for (CompletableFuture<WebClientResultInfo> future : futures) {
+            try {
+                Object value = future.get().getResult();
+                if (value instanceof List<?> list) {
+                    result.addAll(BeanUtils.copyList(list,String.class));
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException(e);
+            } catch (ExecutionException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return result;
+    }
+
+    public List<SpringScheduledTaskDfiVo> getScheduleTasks(String service, String instanceConfig) {
+        if (isCurrentInstance(service, instanceConfig)) {
+            return taskManager.getScheduleTasks().values().stream().map(value -> {
+                SpringScheduledTaskDfiVo vo = new SpringScheduledTaskDfiVo();
+                vo.setCancel(value.getCancel());
+                vo.setScheduledTaskName(value.getTaskId());
+                return vo;
+            }).toList();
+        }
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
+        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
+                instances, null, service, webDispatchClient.path(Task.GETSCHEDULEDTASK), SCHEDULED_TASK_RESPONSE);
+        List<SpringScheduledTaskDfiVo> result = new ArrayList<>(futures.size());
+        for (CompletableFuture<WebClientResultInfo> future : futures) {
+            try {
+                Object value = future.get().getResult();
+                if (value instanceof List<?> list) {
+                    list.forEach(item -> result.add((SpringScheduledTaskDfiVo) item));
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.error("数据解析错误", e);
+            } catch (ExecutionException e) {
+                log.error("数据解析错误", e);
+            }
+        }
+        return result;
+    }
+
+    public List<TaskExecutionLogRecord> getRecord(String service, String instanceConfig) {
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
+        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
+                instances, null, service, webDispatchClient.path(Task.GETLOGRECORD), RECORD_RESPONSE);
+        List<TaskExecutionLogRecord> records = new ArrayList<>();
+        for (CompletableFuture<WebClientResultInfo> future : futures) {
+            try {
+                Object value = future.get().getResult();
+                if (value instanceof List<?> list) {
+                    list.forEach(item -> records.add((TaskExecutionLogRecord) item));
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.error("数据解析错误", e);
+            } catch (ExecutionException e) {
+                log.error("数据解析错误", e);
+            }
+        }
+        return records;
+    }
+
+    public List<TaskExecutionVo> runTaskGroup(TaskGroupRunRequest taskGroupRunRequest, String service,
+                                              String instanceConfig){
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
+        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
+                instances, taskGroupRunRequest, service, webDispatchClient.path(Task.RUNTASKGROUP), RUN_RESPONSE);
+        return parseTaskExecutionVO(futures);
+    }
+    public Boolean cancelTaskGroup(Long groupId, String service, String instanceConfig,Boolean isRemove) {
+        List<ServiceInstance> instances = requireInstances(instanceConfig, service);
+        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
+                instances, new TaskGroupCancelRequest(groupId,isRemove),
+                service, webDispatchClient.path(Task.RUNTASKGROUP), BOOLEAN_RESPONSE);
+        return parseCancelRes(futures);
+    }
+
+
+
+    /**
+     * 校验实例
+     */
+    private List<ServiceInstance> requireInstances(String instanceConfig, String service) {
+        if (!webDispatchClient.validInstanceConfig(instanceConfig)) {
+            throw new BadDataException("InstanceConfig格式错误，要求:service@ip:port");
+        }
+        List<ServiceInstance> instances = instanceManager.getInstance(service, instanceConfig);
+        if (instances == null || instances.isEmpty()) {
+            throw new ConnectionException("未找到可用的服务实例: " + service);
+        }
+        return instances;
+    }
+
+    private boolean isCurrentInstance(String service, String instanceConfig) {
+        if (!Objects.equals(instanceManager.getCurAppName(), service)) {
+            return false;
+        }
+        if (instanceConfig == null || instanceConfig.isBlank()) {
+            return true;
+        }
+        return Objects.equals(instanceManager.getCurInstanceConfig(), instanceConfig);
+    }
+    private List<TaskExecutionVo> parseTaskExecutionVO(List<CompletableFuture<WebClientResultInfo>> futures) {
         List<TaskExecutionVo> res = new ArrayList<>(futures.size());
         for (CompletableFuture<WebClientResultInfo> future : futures) {
             try {
@@ -90,15 +215,7 @@ public class TaskClient {
         }
         return res;
     }
-
-    public Boolean removeMFTaskByName(String taskId, String service, String instanceConfig) {
-        validInstanceConfig(instanceConfig);
-        if (isCurrentInstance(service, instanceConfig)) {
-            return taskManager.removeMFTaskByName(taskId);
-        }
-        List<ServiceInstance> instances = requireInstances(instanceManager.getInstance(service, instanceConfig), service);
-        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
-                instances, new TaskIdRequest(taskId), service, webDispatchClient.path(Task.CANCEL), BOOLEAN_RESPONSE);
+    private Boolean parseCancelRes(List<CompletableFuture<WebClientResultInfo>> futures) {
         for (CompletableFuture<WebClientResultInfo> future : futures) {
             try {
                 if (!future.get().isSuccess()) {
@@ -116,84 +233,10 @@ public class TaskClient {
         return true;
     }
 
-    public List<String> getWaitTask(String service, String instanceConfig) {
-        validInstanceConfig(instanceConfig);
-        if (isCurrentInstance(service, instanceConfig)) {
-            return taskManager.getWaitTask().stream().map(com.guilu.domain.Task::getTaskId).toList();
-        }
-        List<ServiceInstance> instances = requireInstances(instanceManager.getInstance(service, instanceConfig), service);
-        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
-                instances, null, service, webDispatchClient.path(Task.GETWAITTASK), WAIT_TASK_RESPONSE);
-        List<String> result = new ArrayList<>();
-        for (CompletableFuture<WebClientResultInfo> future : futures) {
-            try {
-                Object value = future.get().getResult();
-                if (value instanceof List<?> list) {
-                    result.addAll(BeanUtils.copyList(list,String.class));
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new RuntimeException(e);
-            } catch (ExecutionException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        return result;
-    }
 
-    public List<SpringScheduledTaskDfiVo> getScheduleTasks(String service, String instanceConfig) {
-        validInstanceConfig(instanceConfig);
-        if (isCurrentInstance(service, instanceConfig)) {
-            return taskManager.getScheduleTasks().values().stream().map(value -> {
-                SpringScheduledTaskDfiVo vo = new SpringScheduledTaskDfiVo();
-                vo.setCancel(value.getCancel());
-                vo.setScheduledTaskName(value.getTaskId());
-                return vo;
-            }).toList();
-        }
-        List<ServiceInstance> instances = requireInstances(instanceManager.getInstance(service, instanceConfig), service);
-        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
-                instances, null, service, webDispatchClient.path(Task.GETSCHEDULEDTASK), SCHEDULED_TASK_RESPONSE);
-        List<SpringScheduledTaskDfiVo> result = new ArrayList<>(futures.size());
-        for (CompletableFuture<WebClientResultInfo> future : futures) {
-            try {
-                Object value = future.get().getResult();
-                if (value instanceof List<?> list) {
-                    list.forEach(item -> result.add((SpringScheduledTaskDfiVo) item));
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                log.error("数据解析错误", e);
-            } catch (ExecutionException e) {
-                log.error("数据解析错误", e);
-            }
-        }
-        return result;
-    }
-
-    public List<TaskExecutionLogRecord> getRecord(String service, String instanceConfig) {
-        validInstanceConfig(instanceConfig);
-        List<ServiceInstance> instances = requireInstances(instanceManager.getInstance(service, instanceConfig), service);
-        List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
-                instances, null, service, webDispatchClient.path(Task.GETLOGRECORD), RECORD_RESPONSE);
-        List<TaskExecutionLogRecord> records = new ArrayList<>();
-        for (CompletableFuture<WebClientResultInfo> future : futures) {
-            try {
-                Object value = future.get().getResult();
-                if (value instanceof List<?> list) {
-                    list.forEach(item -> records.add((TaskExecutionLogRecord) item));
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                log.error("数据解析错误", e);
-            } catch (ExecutionException e) {
-                log.error("数据解析错误", e);
-            }
-        }
-        return records;
-    }
 
     /**
+------------------------------------业务层任务执行记录上报接口-----------------------------------------------------
      * 任务执行记录发送器。
      */
     public boolean recordTaskExecution(List<TaskExecutionLogRecord> records) {
@@ -215,31 +258,5 @@ public class TaskClient {
             }
         }
         throw new ConnectionException("未找到可用记录节点");
-    }
-
-    private List<ServiceInstance> requireInstances(List<ServiceInstance> instances, String service) {
-        if (instances == null || instances.isEmpty()) {
-            throw new ConnectionException("未找到可用的服务实例: " + service);
-        }
-        return instances;
-    }
-
-    private boolean isCurrentInstance(String service, String instanceConfig) {
-        if (!Objects.equals(instanceManager.getCurAppName(), service)) {
-            return false;
-        }
-        if (instanceConfig == null || instanceConfig.isBlank()) {
-            return true;
-        }
-        return Objects.equals(instanceManager.getCurInstanceConfig(), instanceConfig);
-    }
-
-    /**
-     * @param instanceConfig 实例配置
-     */
-    private void validInstanceConfig(String instanceConfig) {
-        if (!webDispatchClient.validInstanceConfig(instanceConfig)) {
-            throw new BadDataException("InstanceConfig格式错误，要求:service@ip:port");
-        }
     }
 }

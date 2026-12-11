@@ -2,7 +2,10 @@ package com.guilu.TaskConfig.TaskLog;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.guilu.Event.TaskExecutionEvent;
+import com.guilu.annotation.DynamicThreadPool;
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.DispatchScheduledTask;
 import com.guilu.domain.po.Task.TaskExecutionRecord;
@@ -12,7 +15,6 @@ import com.guilu.enums.TaskExecutionStatus;
 import com.guilu.exception.GlobalException;
 import com.guilu.instance.InstanceManager;
 import com.guilu.serverClient.client.TaskClient;
-import com.guilu.utils.CollUtils;
 import com.guilu.utils.JsonUtils;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +31,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
 import java.util.function.Function;
 
 @Slf4j
@@ -40,15 +42,21 @@ public class TaskExecutionLog {
     private static final DateTimeFormatter FILE_TS =
             DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     private final Path writePath;
-    @Value("${task.dispatch.log.capacity:200}")
-    private Integer logCapacity;
+    private final Integer logCapacity;
+    @DynamicThreadPool
+    private final ExecutorService recordThread = Executors.newCachedThreadPool();
     /**
      * 分为map与recordMap结构存储任务执行日志-map只存储一个任务最近的一次执行信息
      * queue用于存储各个任务的执行日志信息
      */
-    private static final Map<String, TaskExecutionLogRecord> recordMap = new ConcurrentHashMap<>(20);
-    private static final Queue<TaskExecutionLogRecord> logRecordQueue = new PriorityQueue<>(50,
+    private final Cache<String, TaskExecutionLogRecord> recordMap =
+            Caffeine.newBuilder()
+                    .maximumSize(logCapacity)
+                    .expireAfterWrite(Duration.ofMinutes(10))
+                    .build();
+    private static final PriorityBlockingQueue<TaskExecutionLogRecord> logRecordQueue = new PriorityBlockingQueue<>(50,
             Comparator.comparingLong(TaskExecutionLogRecord::getRecordTime));
+
 
     @EventListener(TaskExecutionEvent.class)
     public void toWriteExecutionLog(TaskExecutionEvent event) {
@@ -61,9 +69,8 @@ public class TaskExecutionLog {
             return;
         }
 
-        if(logRecordQueue.size() >= logCapacity){
-            //达到记录阈值后自动执行一次记录
-            toPublishRecord();
+        if (logRecordQueue.size() >= logCapacity) {
+            flushAsync();
         }
         TaskExecutionRecord taskExecution = taskRecord.getTaskExecution();
         String taskId = taskExecution.getTaskId();
@@ -82,7 +89,7 @@ public class TaskExecutionLog {
     public TaskExecutionVo getTaskExecution(String taskId, int timeout, long now) {
         long deadline = now + timeout;
         while (true) {
-            TaskExecutionLogRecord red = recordMap.get(taskId);
+            TaskExecutionLogRecord red = recordMap.getIfPresent(taskId);
             if (red != null && red.getRecordTime() > now) {
                 return toRes(red.getTaskExecution());
             }
@@ -99,28 +106,41 @@ public class TaskExecutionLog {
     @Scheduled(cron = "0 */5 * * * *")
     public void toPublishRecord(){
         List<TaskExecutionLogRecord> taskExecutionLogRecords = clearOldRecord();
-        if(taskExecutionLogRecords.size() < 10){
+        if(taskExecutionLogRecords.isEmpty()){
             return;
         }
         if(!publishRecord(taskExecutionLogRecords)){
             //发布失败重新写回数据
-            taskExecutionLogRecords.forEach(logRecordQueue::offer);
+            writeRecord(taskExecutionLogRecords);
         }
     }
     private List<TaskExecutionLogRecord> clearOldRecord() {
-        List<TaskExecutionLogRecord> clearRecord = new ArrayList<>();
+        List<TaskExecutionLogRecord> all = new ArrayList<>();
+        logRecordQueue.drainTo(all);
+
         long now = System.currentTimeMillis();
         long ttl = Duration.ofMinutes(5).toMillis();
-        if (!logRecordQueue.isEmpty() && now - logRecordQueue.peek().getRecordTime() < ttl){
-            return CollUtils.emptyList();
+        List<TaskExecutionLogRecord> expired = new ArrayList<>();
+        List<TaskExecutionLogRecord> retain = new ArrayList<>();
+
+        for (TaskExecutionLogRecord r : all) {
+            if (now - r.getRecordTime() > ttl) expired.add(r);
+            else retain.add(r);
         }
-        for (TaskExecutionLogRecord record : logRecordQueue) {
-            if (now - record.getRecordTime() > ttl) {
-                clearRecord.add(record);
-                logRecordQueue.poll();
+        retain.forEach(logRecordQueue::offer);
+        return expired;
+    }
+    // 事件线程只调这个
+    private void flushAsync() {
+        List<TaskExecutionLogRecord> drained = new ArrayList<>();
+        logRecordQueue.drainTo(drained);
+        if (drained.isEmpty()) return;
+
+        CompletableFuture.runAsync(() -> {
+            if (!publishRecord(drained)) {
+                writeRecord(drained);
             }
-        }
-        return clearRecord;
+        }, recordThread);
     }
     public List<TaskExecutionLogRecord> getRecord(){
         return  logRecordQueue.stream().toList();
@@ -142,23 +162,38 @@ public class TaskExecutionLog {
                 return;
             }
             List<TaskExecutionLogRecord> snapshot = new ArrayList<>(logRecordQueue.size());
+            logRecordQueue.drainTo(snapshot);
             if (!publishRecord(snapshot)) {
-                try {
-                    String ts = LocalDateTime.now().format(FILE_TS);            // yyyyMMdd_HHmmss
-                    String safeInstanceConfig = sanitizeFileName(instanceManager.getCurInstanceConfig());
-                    Path target = Paths.get(writePath + "/" + safeInstanceConfig + "_" + ts + ".json");
-                    File file = FileUtil.touch(target.toFile());
-                    FileUtil.appendString(
-                            JsonUtils.parse(snapshot).toJSONString(4),
-                            file,
-                            StandardCharsets.UTF_8);
-                    log.info("任务执行记录数据库持久化失败，回退写入文件:{}", target.toAbsolutePath());
-                } catch (Throwable t) {
-                    log.error("日志记录文件写入失败，放弃本次回退", t);
-                }
+                writeRecord(snapshot);
             }
         } catch (Throwable t) {
             log.error("关闭时任务执行记录处理失败，已忽略", t);
+        } finally {
+            //关闭线程池
+            recordThread.shutdown();
+            try {
+                if (!recordThread.awaitTermination(5, TimeUnit.SECONDS)) {
+                    recordThread.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                //抛出异常后直接关闭
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+    private void writeRecord(List<TaskExecutionLogRecord> snapshot){
+        try {
+            String ts = LocalDateTime.now().format(FILE_TS);            // yyyyMMdd_HHmmss
+            String safeInstanceConfig = sanitizeFileName(instanceManager.getCurInstanceConfig());
+            Path target = Paths.get(writePath + "/" + safeInstanceConfig + "_" + ts + ".json");
+            File file = FileUtil.touch(target.toFile());
+            FileUtil.appendString(
+                    JsonUtils.parse(snapshot).toJSONString(4),
+                    file,
+                    StandardCharsets.UTF_8);
+            log.info("任务执行记录数据库持久化失败，回退写入文件:{}", target.toAbsolutePath());
+        } catch (Throwable t) {
+            log.error("日志记录文件写入失败，放弃本次回退", t);
         }
     }
     private String sanitizeFileName(String raw) {

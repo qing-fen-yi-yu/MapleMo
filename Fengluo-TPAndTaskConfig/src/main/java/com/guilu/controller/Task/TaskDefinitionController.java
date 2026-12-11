@@ -53,9 +53,9 @@ public class TaskDefinitionController {
     }
     @ApiOperation("根据taskId取消任务")
     @PostMapping("cancel")
-    public Result<Boolean> cancelTaskByName(@Valid @RequestBody TaskDto taskDto){
+    public Result<Boolean> cancelTaskByName(@Valid @RequestBody TaskDto taskDto,@RequestParam Boolean isRemove){
         return Result.success(
-                taskDefinitionService.cancelTaskByName(taskDto.getId(),taskDto.getService(),
+                taskDefinitionService.cancelTaskByName(taskDto.getId(),isRemove,taskDto.getService(),
                         taskDto.getInstanceConfig()));
     }
     @ApiOperation("获取当前等待运行的任务")

@@ -10,7 +10,9 @@ public interface ClientConstant {
     interface Task {
         String TASK = "/task";
         String RUN = TASK + "/run";
+        String RUNTASKGROUP = TASK+"/run/group";
         String CANCEL = TASK + "/cancel";
+        String CANCELTASKGROUP = TASK +"/cancel/group";
         String GETWAITTASK = TASK + "/get/wait/tasks";
         String GETSCHEDULEDTASK = TASK + "/get/scheduled/task";
         String REGISTERTASK = TASK + "/register";

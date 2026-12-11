@@ -2,10 +2,7 @@ package com.guilu.serverClient.RequestPoint;
 
 import com.guilu.Constants.ClientConstant.Task;
 import com.guilu.TaskConfig.TaskService;
-import com.guilu.domain.DispatchMFTask;
-import com.guilu.domain.dto.task.TaskIdRequest;
-import com.guilu.domain.dto.task.TaskRegisterRequest;
-import com.guilu.domain.dto.task.TaskRunRequest;
+import com.guilu.domain.dto.task.*;
 import com.guilu.domain.po.Task.TaskExecutionLogRecord;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
 import com.guilu.domain.vo.TaskExecutionVo;
@@ -35,7 +32,11 @@ public class TaskClientRequestPoint {
     }
 
     @PostMapping(Task.CANCEL)
-    public boolean cancelTask(@RequestBody TaskIdRequest request, HttpServletRequest httpRequest) {
+    public boolean cancelTask(@RequestBody TaskCancelRequest request, HttpServletRequest httpRequest) {
+        String taskId = request.getTaskId();
+        if(!request.getIsRemove()){
+            return taskService.cancelByTaskId(taskId);
+        }
         return taskService.removeByTaskId(request.getTaskId());
     }
 
@@ -58,5 +59,17 @@ public class TaskClientRequestPoint {
     @PostMapping(Task.GETLOGRECORD)
     public List<TaskExecutionLogRecord> getLogRecord(HttpServletRequest httpRequest) {
         return taskService.getScheduledLogRecord();
+    }
+    @PostMapping(Task.RUNTASKGROUP)
+    public TaskExecutionVo runTaskGroup(@RequestBody TaskGroupRunRequest request) {
+        return taskService.runTaskGroup(request);
+    }
+    @PostMapping(Task.CANCELTASKGROUP)
+    public Boolean cancelTaskGroup(@RequestBody TaskGroupCancelRequest groupCancel){
+        Long groupId = groupCancel.getGroupId();
+        if(!groupCancel.getIsRemove()){
+            return taskService.cancelByGroupId(groupId);
+        }
+        return taskService.removeByGroupId(groupId);
     }
 }
