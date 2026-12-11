@@ -19,7 +19,5 @@ public interface ITaskGroupRelationService extends IService<TaskGroupRelation> {
 
     boolean validTaskRelation(TaskGroupRelation taskGroupRelation);
 
-    void removeGroupId(Long groupId);
-
     Map<Long,List<TaskGroupRelation>> queryList(TaskGroupQueryDto taskGroupQueryDto, List<Long> groupId);
 }

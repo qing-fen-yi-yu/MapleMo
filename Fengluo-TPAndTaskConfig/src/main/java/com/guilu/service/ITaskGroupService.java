@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.guilu.domain.dto.query.TaskGroupQueryDto;
 import com.guilu.domain.po.TaskGroup;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.guilu.domain.vo.TaskExecutionVo;
+
+import java.util.List;
 
 /**
  * <p>
@@ -16,4 +19,8 @@ import com.baomidou.mybatisplus.extension.service.IService;
 public interface ITaskGroupService extends IService<TaskGroup> {
 
     Wrapper<TaskGroup> createGroupQueryWrapper(TaskGroupQueryDto taskGroupQueryDto);
+
+    List<TaskExecutionVo> runTaskGroup(Long groupId, String service, String instanceConfig,Boolean test);
+
+    Boolean cancelTaskGroup(Long groupId, String service, String instanceConfig,Boolean isRemove);
 }

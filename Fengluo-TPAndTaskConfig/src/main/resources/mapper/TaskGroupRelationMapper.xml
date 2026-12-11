@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.guilu.mapper.TaskGroupRelationMapper">
+    <sql id="selectAll">
+        select id,group_id,task_id,sort,dependency_task_id,create_at from task_gorup_relation
+    </sql>
 
+    <select id="getGroupTaskIds" resultType="java.lang.Long">
+        select task_id
+        from task_group_relation
+        where group_id = #{groupId}
+    </select>
 </mapper>

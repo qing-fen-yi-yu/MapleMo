@@ -34,10 +34,9 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper, TaskDefinition> implements ITaskDefinitionService {
-    private final ITaskGroupRelationService relationService;
-    private final ITaskGroupService taskGroupService;
     private final TaskClient taskClient;
 
+    @Transactional
     @Override
     public void addTaskDefinition(TaskDefinition taskDefinition) {
         if(validTaskDefinitionData(taskDefinition)) {

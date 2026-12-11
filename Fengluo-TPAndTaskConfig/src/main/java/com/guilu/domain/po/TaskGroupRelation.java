@@ -55,16 +55,10 @@ public class TaskGroupRelation implements Serializable {
     private Integer sort;
 
     /**
-     * 前置依赖任务ID，为空表示无依赖
+     * 前置依赖任务ID，多个任务之间使用逗号分割
      */
     @TableField("dependency_task_id")
-    private Long dependencyTaskId;
-
-    /**
-     * 失败后是否继续：0否，1是
-     */
-    @TableField("continue_on_failure")
-    private Integer continueOnFailure;
+    private String dependencyTaskId;
 
     /**
      * 创建时间

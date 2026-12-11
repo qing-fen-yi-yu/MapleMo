@@ -4,10 +4,12 @@ package com.guilu.controller.Task;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.guilu.constants.ResultInfo;
 import com.guilu.domain.Result;
+import com.guilu.domain.dto.TaskDto;
 import com.guilu.domain.dto.query.TaskGroupQueryDto;
 import com.guilu.domain.po.TaskGroup;
 import com.guilu.domain.po.TaskGroupRelation;
 import com.guilu.domain.query.QueryPage;
+import com.guilu.domain.vo.TaskExecutionVo;
 import com.guilu.domain.vo.TaskGroupDetailVO;
 import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.service.ITaskGroupRelationService;
@@ -84,10 +86,7 @@ public class TaskGroupController {
     @DeleteMapping("/delete/{groupId}")
     @ApiOperation("根据groupId删除")
     public Result<Void> deleteGroupById(@PathVariable Long groupId){
-        boolean b = groupService.removeById(groupId);
-        if(b){
-            groupRelationService.removeGroupId(groupId);
-        }
+        groupService.removeById(groupId);
         return Result.success();
     }
 
@@ -114,5 +113,23 @@ public class TaskGroupController {
 
         res.setRecords(taskGroupDetailVOS);
         return Result.success(res);
+    }
+
+    @PostMapping("run/taskGroup")
+    @ApiOperation("运行任务组-与原任务隔开")
+    public Result<List<TaskExecutionVo>> runGroupTask(@Valid @RequestBody TaskDto taskDto,
+                                                      @RequestParam(required = false,defaultValue = "false") Boolean test){
+        Long groupId = Long.parseLong(taskDto.getId());
+        String service = taskDto.getService();
+        String instanceConfig = taskDto.getInstanceConfig();
+        return Result.success(groupService.runTaskGroup(groupId,service,instanceConfig,test));
+    }
+    @PostMapping("cancel/group")
+    @ApiOperation("取消任务组执行")
+    public Result<Boolean> cancelGroup(@Valid @RequestBody TaskDto taskDto){
+        Long groupId = Long.parseLong(taskDto.getId());
+        String service = taskDto.getService();
+        String instanceConfig = taskDto.getInstanceConfig();
+        return Result.success(groupService.cancelTaskGroup(groupId,service,instanceConfig,false));
     }
 }

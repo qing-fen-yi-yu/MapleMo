@@ -54,7 +54,7 @@ public class TaskExecutionController {
             return Result.error("文件为空!");
         }
         String originalFilename = file.getOriginalFilename();
-        if(originalFilename != null && originalFilename.toLowerCase().endsWith(".json")){
+        if(originalFilename != null && !originalFilename.toLowerCase().endsWith(".json")){
             return Result.error("文件必须为json文件");
         }
         return Result.success(taskExecutionService.suppleByJsonFile(file));
