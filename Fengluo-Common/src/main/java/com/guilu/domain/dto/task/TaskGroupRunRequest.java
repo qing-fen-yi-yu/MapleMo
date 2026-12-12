@@ -17,7 +17,7 @@ import java.util.Map;
 public class TaskGroupRunRequest implements Serializable {
     private static final long serialVersionUID = 1L;
     //map映射，key为当前的任务Id，val为前置任务Id
-    private Map<Long, List<Long>> taskIds;
+    private Map<String, List<String>> taskIds;
     private Long groupId;
     private Boolean test;
 }

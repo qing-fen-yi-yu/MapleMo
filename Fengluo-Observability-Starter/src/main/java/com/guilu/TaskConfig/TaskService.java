@@ -3,11 +3,13 @@ package com.guilu.TaskConfig;
 import com.guilu.TaskConfig.TaskLog.TaskExecutionLog;
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.Task;
+import com.guilu.domain.dto.task.TaskGroupRunRequest;
 import com.guilu.domain.dto.task.TaskRegisterRequest;
 import com.guilu.domain.po.Task.TaskExecutionLogRecord;
 import com.guilu.domain.vo.SpringScheduledTaskDfiVo;
 import com.guilu.domain.vo.TaskExecutionVo;
 import com.guilu.exception.BusinessException.TaskException;
+import com.guilu.manager.TaskGroupManager;
 import com.guilu.manager.TaskManager;
 import lombok.RequiredArgsConstructor;
 
@@ -18,6 +20,7 @@ import java.util.List;
 public class TaskService {
     private final TaskManager taskManager;
     private final TaskExecutionLog taskExecutionLog;
+    private final TaskGroupManager taskGroupManager;
 
     public TaskExecutionVo runTask(String id, Boolean test) {
         DispatchMFTask mfTask = taskManager.getMFTaskByName(id);
@@ -36,9 +39,15 @@ public class TaskService {
     public boolean removeByTaskId(String taskId) {
         boolean b = taskManager.removeMFTaskByName(taskId);
         if (!b) {
-            throw new TaskException("任务取消失败");
+            throw new TaskException("任务删除失败");
         }
         return true;
+    }
+    public boolean cancelByTaskId(String taskId){
+        if(taskManager.cancelMfTaskByTaskId(taskId)){
+            return  true;
+        }
+        throw new TaskException("任务取消失败");
     }
 
     public TaskExecutionVo testTask(DispatchMFTask mfTask) {
@@ -63,5 +72,17 @@ public class TaskService {
 
     public List<TaskExecutionLogRecord> getScheduledLogRecord() {
         return taskExecutionLog.getRecord();
+    }
+
+    public TaskExecutionVo runTaskGroup(TaskGroupRunRequest request) {
+        return taskGroupManager.run(request);
+    }
+
+    public Boolean cancelByGroupId(Long groupId) {
+        return taskGroupManager.cancel(groupId);
+    }
+
+    public Boolean removeByGroupId(Long groupId) {
+        return taskGroupManager.remove(groupId);
     }
 }

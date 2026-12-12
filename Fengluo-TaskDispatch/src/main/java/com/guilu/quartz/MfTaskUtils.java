@@ -93,6 +93,9 @@ public final class MfTaskUtils {
     }
 
     private static Class<? extends AbstractMfJob> getJobClass(ConcurrencyType concurrencyType) {
+        if (concurrencyType == null) {
+            return MftaskJob.class;
+        }
         switch (concurrencyType) {
             case ENEBLE ->  {
                 return MftaskJob.class;

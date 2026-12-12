@@ -8,7 +8,9 @@ import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.DispatchScheduledTask;
 import com.guilu.domain.Task;
 import com.guilu.domain.dto.task.TaskRegisterRequest;
+import com.guilu.domain.task.TaskGroupContext;
 import com.guilu.domain.vo.TaskExecutionVo;
+import com.guilu.enums.ConcurrencyType;
 import com.guilu.enums.TaskExecutionStatus;
 import com.guilu.enums.TriggerType;
 import com.guilu.exception.BusinessException.BadDataException;
@@ -21,6 +23,7 @@ import com.guilu.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.JobDetail;
+import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.quartz.Trigger;
 import org.springframework.aop.support.AopUtils;
@@ -116,7 +119,8 @@ public class TaskManager {
         Object[] args = parseArgs(request.getParamsJson(), method);
 
         DispatchMFTask task = new DispatchMFTask(beanName, method, request.getTaskId(), args,
-                request.getParamsJson(), request.getCron(), request.getSchedulerType(),request.getConcurrencyType());
+                request.getParamsJson(), request.getCron(), request.getSchedulerType(),
+                request.getConcurrencyType() == null ? ConcurrencyType.ENEBLE : request.getConcurrencyType());
         task.setMethodName(methodName);
         task.setTarget(bean);
         task.setTriggerType(TriggerType.CRON);
@@ -141,17 +145,27 @@ public class TaskManager {
 
     private Object[] parseArgs(String paramsJson, Method method) {
         Class<?>[] types = method.getParameterTypes();
+        boolean hasContext = false;
+        for (int i = 0; i < types.length; i++) {
+            if (types[i] == TaskGroupContext.class) {
+                if (i != types.length - 1) {
+                    throw new TaskException("TaskGroupContext 必须是方法的最后一个参数: " + method.getName());
+                }
+                hasContext = true;
+            }
+        }
+        int expected = hasContext ? types.length - 1 : types.length;
         JSONArray array;
         try {
             array = StringUtils.isBlank(paramsJson) ? new JSONArray() : JsonUtils.parseArray(paramsJson);
         } catch (JSONException e) {
             throw new TaskException("任务参数不是合法的 JSON 数组", e);
         }
-        if (array.size() != types.length) {
-            throw new TaskException("任务参数个数不匹配: 方法需要 " + types.length + " 个, 实际 " + array.size() + " 个");
+        if (array.size() != expected) {
+            throw new TaskException("任务参数个数不匹配: 方法需要 " + expected + " 个, 实际 " + array.size() + " 个");
         }
-        Object[] args = new Object[types.length];
-        for (int i = 0; i < types.length; i++) {
+        Object[] args = new Object[expected];
+        for (int i = 0; i < expected; i++) {
             args[i] = Convert.convert(types[i], array.get(i));
         }
         return args;
@@ -173,6 +187,63 @@ public class TaskManager {
         JobDetail job = MfTaskUtils.getJobDetail(task, Map.of(DataKey.MFTASK, task));
         Trigger trigger = MfTaskUtils.createTrigger(new String[]{task.getCron()}, TriggerType.CRON, job.getKey());
         mfSchedulerManager.schedule(task, job, trigger);
+    }
+
+    /**
+     * 立即触发一次任务，用于任务组执行。不依赖 cron 表达式。
+     */
+    public void scheduleOnce(DispatchMFTask task) {
+        if (task == null) {
+            throw new TaskException("任务不存在");
+        }
+        task.setTriggerType(TriggerType.SIMPLE);
+        JobDetail job = MfTaskUtils.getJobDetail(task, Map.of(DataKey.MFTASK, task));
+        Trigger trigger = MfTaskUtils.createTrigger(new String[]{"0", "1"}, TriggerType.SIMPLE, job.getKey());
+        // 重新执行同一任务组时，先清理可能残留的同名 Job，确保使用本次运行的克隆数据
+        try {
+            Scheduler scheduler = mfSchedulerManager.get(task.getSchedulerType()).scheduler();
+            JobKey jobKey = job.getKey();
+            if (scheduler.checkExists(jobKey)) {
+                scheduler.deleteJob(jobKey);
+            }
+            if (scheduler.checkExists(trigger.getKey())) {
+                scheduler.unscheduleJob(trigger.getKey());
+            }
+        } catch (Exception e) {
+            throw new TaskException("清理旧任务失败: " + task.getTaskId(), e);
+        }
+        mfSchedulerManager.schedule(task, job, trigger);
+    }
+
+    /**
+     * 中断正在执行的任务。
+     * 仅当 Job 实现 {@code InterruptableJob} 时生效，且业务方法需要配合响应中断。
+     */
+    public boolean interrupt(DispatchMFTask task) {
+        if (task == null) {
+            return false;
+        }
+        Scheduler scheduler = task.getScheduler();
+        JobKey jobKey = task.getJobKey();
+        if (scheduler == null || jobKey == null) {
+            return false;
+        }
+        try {
+            return scheduler.interrupt(jobKey);
+        } catch (Exception e) {
+            log.warn("中断任务失败: taskId={}", task.getTaskId(), e);
+            return false;
+        }
+    }
+
+    /**
+     * 直接取消指定任务实例，不查全局注册表。用于任务组克隆任务。
+     */
+    public boolean cancelTask(DispatchMFTask task) {
+        if (task == null) {
+            return false;
+        }
+        return cancelMfTask(task);
     }
 
     public boolean removeScheduledTaskByName(String taskId) {
@@ -231,31 +302,49 @@ public class TaskManager {
         return testTask(mfTasks.get(taskId));
     }
 
+    /**
+     * 执行一次并返回原始返回值，供任务组向下游传递前置结果。
+     */
+    public InvokeResult invokeOnce(DispatchMFTask task) {
+        if (task == null) {
+            throw new BadDataException("定义的 task 不存在");
+        }
+        try {
+            Object bean = beanFactory.getBean(task.getBeanName());
+            if (ObjectUtils.isEmpty(bean)) {
+                // 任务组克隆任务不能影响原任务的注册信息
+                if (!task.isGroupTask()) {
+                    mfTasks.remove(task.getTaskId());
+                    log.warn("已移除{}无效任务", task.getTaskId());
+                }
+                throw new TaskException("执行类Bean不存在: " + task.getBeanName());
+            }
+            return new InvokeResult(task.testTask(bean), null);
+        } catch (Throwable e) {
+            log.error("{}任务执行异常", task.getTaskId(), e);
+            return new InvokeResult(null, e);
+        }
+    }
+
     public TaskExecutionVo testTask(DispatchMFTask task) {
         if (task == null) {
             throw new BadDataException("定义的 task 不存在");
         }
-        Object res = null;
-        try {
-            Object bean = beanFactory.getBean(task.getBeanName());
-            if (ObjectUtils.isEmpty(bean)) {
-                mfTasks.remove(task.getTaskId());
-                log.warn("已移除{}无效任务", task.getTaskId());
-                throw new TaskException("执行类Bean不存在: " + task.getBeanName());
-            }
-            res = task.testTask(bean);
+        InvokeResult result = invokeOnce(task);
+        if (result.error() == null) {
             return TaskExecutionVo.builder()
-                    .runRes(toJson(res))
+                    .runRes(toJson(result.result()))
                     .taskExecutionStatus(TaskExecutionStatus.SUCCESS)
                     .build();
-        } catch (Throwable e) {
-            log.error("{}任务执行异常", task.getTaskId(), e);
-            return TaskExecutionVo.builder()
-                    .runRes(toJson(res))
-                    .taskExecutionStatus(TaskExecutionStatus.ERROR)
-                    .execution(e.getMessage())
-                    .build();
         }
+        return TaskExecutionVo.builder()
+                .runRes(toJson(result.result()))
+                .taskExecutionStatus(TaskExecutionStatus.ERROR)
+                .execution(result.error().getMessage())
+                .build();
+    }
+
+    public record InvokeResult(Object result, Throwable error) {
     }
 
     private static String toJson(Object value) {

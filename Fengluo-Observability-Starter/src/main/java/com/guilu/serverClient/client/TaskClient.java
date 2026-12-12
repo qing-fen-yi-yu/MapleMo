@@ -164,7 +164,7 @@ public class TaskClient {
         List<ServiceInstance> instances = requireInstances(instanceConfig, service);
         List<CompletableFuture<WebClientResultInfo>> futures = webDispatchClient.postDispatch(
                 instances, new TaskGroupCancelRequest(groupId,isRemove),
-                service, webDispatchClient.path(Task.RUNTASKGROUP), BOOLEAN_RESPONSE);
+                service, webDispatchClient.path(Task.CANCELTASKGROUP), BOOLEAN_RESPONSE);
         return parseCancelRes(futures);
     }
 

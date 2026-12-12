@@ -16,16 +16,22 @@ import com.guilu.serverClient.client.TaskClient;
 import com.guilu.service.ITaskDefinitionService;
 import com.guilu.service.ITaskGroupService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.guilu.exception.BusinessException.TaskException;
 import com.guilu.utils.ObjectUtils;
+import com.guilu.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -64,20 +70,60 @@ public class TaskGroupServiceImpl extends ServiceImpl<TaskGroupMapper, TaskGroup
     }
 
     @Override
-    public List<TaskExecutionVo> runTaskGroup(Long groupId, String service, String instanceConfig,Boolean test) {
-        List<TaskGroupRelation> taskGroupRelations =
-                relationMapper.selectList(new QueryWrapper<TaskGroupRelation>()
-                        .eq("group_id",groupId).orderByAsc("sort"));
-        TaskGroupRunRequest taskGroupRunRequest =
-                new TaskGroupRunRequest(new HashMap<>(taskGroupRelations.size()),groupId,test);
-        for (TaskGroupRelation taskGroupRelation : taskGroupRelations) {
-            Long id = taskGroupRelation.getId();
-            List<Long> depencyTask =
-                    Arrays.stream(taskGroupRelation.getDependencyTaskId().split(","))
-                            .map(Long::parseLong).toList();
-            taskGroupRunRequest.getTaskIds().put(id,depencyTask);
+    public List<TaskExecutionVo> runTaskGroup(Long groupId, String service, String instanceConfig, Boolean test) {
+        List<TaskGroupRelation> taskGroupRelations = relationMapper.selectList(
+                new QueryWrapper<TaskGroupRelation>().eq("group_id", groupId).orderByAsc("sort"));
+        if (taskGroupRelations == null || taskGroupRelations.isEmpty()) {
+            throw new TaskException("任务组中不存在任务: groupId=" + groupId);
         }
-        return taskClient.runTaskGroup(taskGroupRunRequest,service,instanceConfig);
+
+        Map<Long, List<Long>> relationDependencies = new LinkedHashMap<>(taskGroupRelations.size());
+        Set<Long> allTaskIds = new HashSet<>();
+        for (TaskGroupRelation relation : taskGroupRelations) {
+            if (relation.getTaskId() == null) {
+                throw new TaskException("任务组关联缺少任务ID: relationId=" + relation.getId());
+            }
+            allTaskIds.add(relation.getTaskId());
+            List<Long> dependencyIds = new ArrayList<>();
+            String dependency = relation.getDependencyTaskId();
+            if (StringUtils.isNotBlank(dependency)) {
+                for (String part : dependency.split(",")) {
+                    if (StringUtils.isBlank(part)) {
+                        continue;
+                    }
+                    Long dependencyId = Long.parseLong(part.trim());
+                    dependencyIds.add(dependencyId);
+                    allTaskIds.add(dependencyId);
+                }
+            }
+            relationDependencies.put(relation.getId(), dependencyIds);
+        }
+
+        Map<Long, String> taskNames = taskDefinitionService.lambdaQuery()
+                .select(TaskDefinition::getId, TaskDefinition::getTaskName)
+                .in(TaskDefinition::getId, allTaskIds)
+                .list().stream()
+                .collect(Collectors.toMap(TaskDefinition::getId, TaskDefinition::getTaskName));
+
+        TaskGroupRunRequest taskGroupRunRequest =
+                new TaskGroupRunRequest(new LinkedHashMap<>(taskGroupRelations.size()), groupId, test);
+        for (TaskGroupRelation relation : taskGroupRelations) {
+            String currentTaskName = taskNames.get(relation.getTaskId());
+            if (StringUtils.isBlank(currentTaskName)) {
+                throw new TaskException("任务组中的任务不存在: taskId=" + relation.getTaskId());
+            }
+            List<String> predecessorNames = new ArrayList<>();
+            for (Long dependencyId : relationDependencies.get(relation.getId())) {
+                String predecessorName = taskNames.get(dependencyId);
+                if (StringUtils.isBlank(predecessorName)) {
+                    throw new TaskException("任务组中的前置任务不存在: taskId=" + dependencyId);
+                }
+                predecessorNames.add(predecessorName);
+            }
+            // key 为当前任务名，value 为直接前置任务名
+            taskGroupRunRequest.getTaskIds().put(currentTaskName, predecessorNames);
+        }
+        return taskClient.runTaskGroup(taskGroupRunRequest, service, instanceConfig);
     }
 
     @Override

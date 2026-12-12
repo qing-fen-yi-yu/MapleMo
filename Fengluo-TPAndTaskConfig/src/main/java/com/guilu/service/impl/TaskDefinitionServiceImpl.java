@@ -128,15 +128,17 @@ public class TaskDefinitionServiceImpl extends ServiceImpl<TaskDefinitionMapper,
         taskRegisterRequest.setHandler(dispatchMFTask.getBeanName()+"#"+dispatchMFTask.getMethodName());
         taskRegisterRequest.setSchedulerType(dispatchMFTask.getSchedulerType());
         taskRegisterRequest.setParamsJson(dispatchMFTask.getParamsJson());
+        taskRegisterRequest.setConcurrencyType(dispatchMFTask.getConcurrencyType());
         return taskRegisterRequest;
     }
     private TaskRegisterRequest toConvertTaskRegisterRequest(TaskDefinition taskDefinition){
         TaskRegisterRequest taskRegisterRequest = new TaskRegisterRequest();
         taskRegisterRequest.setTaskId(taskDefinition.getTaskName());
-        taskRegisterRequest.setCron(taskRegisterRequest.getCron());
+        taskRegisterRequest.setCron(taskDefinition.getCronExpression());
         taskRegisterRequest.setHandler(taskDefinition.getHandler());
         taskRegisterRequest.setSchedulerType(taskDefinition.getSchedulerType());
         taskRegisterRequest.setParamsJson(taskDefinition.getParamsJson());
+        taskRegisterRequest.setConcurrencyType(taskDefinition.getConcurrencyType());
         return taskRegisterRequest;
     }
 }

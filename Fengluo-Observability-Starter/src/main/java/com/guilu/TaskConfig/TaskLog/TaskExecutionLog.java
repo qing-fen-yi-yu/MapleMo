@@ -5,6 +5,7 @@ import cn.hutool.core.thread.ThreadUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.guilu.Event.TaskExecutionEvent;
+import com.guilu.Event.TaskGroupExecutionEvent;
 import com.guilu.annotation.DynamicThreadPool;
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.DispatchScheduledTask;
@@ -35,31 +36,42 @@ import java.util.concurrent.*;
 import java.util.function.Function;
 
 @Slf4j
-@RequiredArgsConstructor
 public class TaskExecutionLog {
     private final InstanceManager instanceManager;
     private final TaskClient taskClient;
-    private static final DateTimeFormatter FILE_TS =
-            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     private final Path writePath;
     private final Integer logCapacity;
+    public TaskExecutionLog(InstanceManager instanceManager, TaskClient taskClient,
+                            Path writePath, Integer logCapacity){
+        this.instanceManager = instanceManager;
+        this.taskClient = taskClient;
+        this.writePath = writePath;
+        this.logCapacity = logCapacity;
+        this.recordMap = Caffeine.newBuilder()
+                .maximumSize(logCapacity)
+                .expireAfterWrite(Duration.ofMinutes(10))
+                .build();
+    }
+
+    private static final DateTimeFormatter FILE_TS =
+            DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     @DynamicThreadPool
     private final ExecutorService recordThread = Executors.newCachedThreadPool();
     /**
      * 分为map与recordMap结构存储任务执行日志-map只存储一个任务最近的一次执行信息
      * queue用于存储各个任务的执行日志信息
      */
-    private final Cache<String, TaskExecutionLogRecord> recordMap =
-            Caffeine.newBuilder()
-                    .maximumSize(logCapacity)
-                    .expireAfterWrite(Duration.ofMinutes(10))
-                    .build();
+    private final Cache<String, TaskExecutionLogRecord> recordMap;
     private static final PriorityBlockingQueue<TaskExecutionLogRecord> logRecordQueue = new PriorityBlockingQueue<>(50,
             Comparator.comparingLong(TaskExecutionLogRecord::getRecordTime));
 
 
     @EventListener(TaskExecutionEvent.class)
     public void toWriteExecutionLog(TaskExecutionEvent event) {
+        // 任务组内任务的执行结果由 TaskGroupManager 聚合，不进入单任务最近执行记录
+        if (event.getTask() instanceof DispatchMFTask mfTask && mfTask.isGroupTask()) {
+            return;
+        }
         TaskExecutionLogRecord taskRecord = null;
         if (event.getTask() instanceof DispatchMFTask) {
             taskRecord = recordMfTask(event);
@@ -144,6 +156,45 @@ public class TaskExecutionLog {
     }
     public List<TaskExecutionLogRecord> getRecord(){
         return  logRecordQueue.stream().toList();
+    }
+
+    /**
+     * 监听任务组执行结束事件并写入聚合记录。
+     */
+    @EventListener(TaskGroupExecutionEvent.class)
+    public void onTaskGroupExecution(TaskGroupExecutionEvent event) {
+        publishGroupRecord(event.getGroupId(), event.getHandler(), event.getStart(), event.getEnd(),
+                event.getStatus(), event.getError(), event.getDurationRes());
+    }
+
+    /**
+     * 任务组整体执行结束后写入一条聚合记录。
+     * 不写入 recordMap，避免覆盖单任务的最近一次执行记录。
+     */
+    public void publishGroupRecord(Long groupId, String handler, LocalDateTime start, LocalDateTime end,
+                                   TaskExecutionStatus status, Throwable error, String durationRes) {
+        TaskExecutionRecord record = TaskExecutionRecord.builder()
+                .taskId("GROUP:" + groupId)
+                .groupId(String.valueOf(groupId))
+                .handler(handler)
+                .serviceName(instanceManager.getCurAppName())
+                .instanceConfig(instanceManager.getCurInstanceConfig())
+                .triggerType("TASK_GROUP")
+                .startTime(start)
+                .endTime(end)
+                .durationMs(Duration.between(start, end).toMillis())
+                .durationRes(durationRes)
+                .status(status)
+                .retryCount(0)
+                .build();
+        if (error != null) {
+            setThrowable(record, error);
+        }
+        TaskExecutionLogRecord groupRecord = new TaskExecutionLogRecord(System.currentTimeMillis(), record);
+        if (logRecordQueue.size() >= logCapacity) {
+            flushAsync();
+        }
+        logRecordQueue.offer(groupRecord);
     }
     public boolean publishRecord(List<TaskExecutionLogRecord> record){
         try {

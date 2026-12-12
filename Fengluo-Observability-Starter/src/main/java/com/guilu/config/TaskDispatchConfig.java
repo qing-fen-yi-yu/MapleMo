@@ -6,6 +6,7 @@ import com.guilu.TaskConfig.TaskService;
 import com.guilu.instance.InstanceManager;
 import com.guilu.manager.MfSchedulerManager;
 import com.guilu.manager.Register.MfTaskRegister;
+import com.guilu.manager.TaskGroupManager;
 import com.guilu.manager.Register.ScheduledTaskRegister;
 import com.guilu.manager.TaskManager;
 import com.guilu.properties.SchedulerTaskProperties;
@@ -69,8 +70,14 @@ public class TaskDispatchConfig {
     }
 
     @Bean
-    public TaskService taskService(TaskManager taskManager, TaskExecutionLog taskExecutionLog) {
-        return new TaskService(taskManager, taskExecutionLog);
+    public TaskGroupManager taskGroupManager(TaskManager taskManager) {
+        return new TaskGroupManager(taskManager);
+    }
+
+    @Bean
+    public TaskService taskService(TaskManager taskManager, TaskExecutionLog taskExecutionLog,
+                                   TaskGroupManager taskGroupManager) {
+        return new TaskService(taskManager, taskExecutionLog, taskGroupManager);
     }
 
     @Bean

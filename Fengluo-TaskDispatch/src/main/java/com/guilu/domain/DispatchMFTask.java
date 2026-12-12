@@ -2,6 +2,7 @@ package com.guilu.domain;
 
 import com.guilu.Event.TaskExecutionEvent;
 import com.guilu.EventPublisher.AbstractEventPublisher;
+import com.guilu.domain.task.TaskGroupContext;
 import com.guilu.enums.ConcurrencyType;
 import com.guilu.enums.TriggerType;
 import com.guilu.exception.BusinessException.TaskException;
@@ -20,6 +21,7 @@ import org.springframework.util.ReflectionUtils;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 
 @Slf4j
 public class DispatchMFTask extends Task {
@@ -37,6 +39,7 @@ public class DispatchMFTask extends Task {
     @Getter
     private volatile Scheduler scheduler; // Quartz调度器
     @Nullable
+    @Getter
     private volatile JobKey jobKey;
     @Getter
     @Setter
@@ -56,6 +59,22 @@ public class DispatchMFTask extends Task {
     @Setter
     @Getter
     private ConcurrencyType concurrencyType;
+    /** 是否为任务组执行创建的克隆任务 */
+    @Getter
+    @Setter
+    private boolean groupTask;
+    /** 所属任务组 ID，仅任务组克隆任务使用 */
+    @Getter
+    @Setter
+    private Long groupId;
+    /** 本次任务组运行的唯一标识，用于隔离同一 groupId 的多次运行 */
+    @Getter
+    @Setter
+    private String groupRunId;
+    /** 任务组执行上下文，任务方法声明 TaskGroupContext 参数时注入 */
+    @Getter
+    @Setter
+    private TaskGroupContext context;
 
     public DispatchMFTask(String beanName, Method method, String taskId,
                           Object[] args, String paramsJson, String cron,
@@ -72,6 +91,48 @@ public class DispatchMFTask extends Task {
     }
 
     /**
+     * 为任务组执行创建独立克隆。
+     * <p>
+     * 克隆任务不进入全局注册表，Quartz 分组使用 {@code GROUP:<groupId>}，
+     * 与原任务以及其它任务组互不影响。
+     */
+    public DispatchMFTask copyForGroup(Long groupId, String groupRunId) {
+        DispatchMFTask copy = new DispatchMFTask(beanName, getMethod(), getTaskId(), args,
+                paramsJson, cron, schedulerType, concurrencyType);
+        copy.setMethodName(methodName);
+        copy.setTarget(target);
+        copy.setTriggerType(triggerType);
+        copy.setGroupTask(true);
+        copy.setGroupId(groupId);
+        copy.setGroupRunId(groupRunId);
+        copy.setGroup("GROUP:" + groupId);
+        return copy;
+    }
+
+    /**
+     * 构建最终调用参数。
+     * 任务方法最后一个参数声明为 {@link TaskGroupContext} 时自动追加，
+     * 单任务执行使用空上下文。
+     */
+    public Object[] buildArgs() {
+        Object[] base = getArgs();
+        Method method = getMethod();
+        if (method == null) {
+            return base.clone();
+        }
+        Class<?>[] types = method.getParameterTypes();
+        if (types.length == base.length) {
+            return base.clone();
+        }
+        if (types.length == base.length + 1 && types[types.length - 1] == TaskGroupContext.class) {
+            Object[] full = Arrays.copyOf(base, types.length);
+            full[types.length - 1] = context == null ? TaskGroupContext.empty() : context;
+            return full;
+        }
+        return base.clone();
+    }
+
+    /**
      * 只执行一次，用于验证任务配置。业务异常原样抛出，避免把失败误报为成功。
      */
     public Object testTask(Object bean) {
@@ -84,7 +145,7 @@ public class DispatchMFTask extends Task {
         try {
             Method invocable = AopUtils.selectInvocableMethod(getMethod(), bean.getClass());
             ReflectionUtils.makeAccessible(invocable);
-            return invocable.invoke(bean, getArgs().clone());
+            return invocable.invoke(bean, buildArgs());
         } catch (InvocationTargetException e) {
             Throwable target = e.getTargetException();
             throw new TaskException("任务执行异常: " + getTaskId(), target);
