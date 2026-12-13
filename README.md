@@ -417,7 +417,7 @@ public void taskB(TaskGroupContext context) {
 | 运行任务组 | `POST /task/group/run/taskGroup` |
 | 取消任务组 | `POST /task/group/cancel/group` |
 
-运行状态保存在进程内，应用重启后丢失；强制中断依赖业务方法响应中断标志。完整设计、核心代码与测试说明见 [`doc/task-group-execution.md`](doc/task-group-execution.md)。
+运行状态保存在进程内，应用重启后丢失；强制中断依赖业务方法响应中断标志。完整设计、核心代码与测试说明见 [`doc/task-group-execution.md`](doc/任务组调度执行说明.md)。
 
 ## 接入可观测性 Starter
 

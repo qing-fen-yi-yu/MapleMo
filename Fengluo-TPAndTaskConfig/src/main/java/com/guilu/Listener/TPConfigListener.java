@@ -21,6 +21,9 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
+/**
+ * 线程池配置元数据监听更更新器
+ */
 public class TPConfigListener extends AbstractInstanceManager {
 
     private final InstanceManager instanceManager;

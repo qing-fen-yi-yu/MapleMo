@@ -1,7 +1,7 @@
 env/
 secret.yml
 test/
-doc/
+doc/development
 .idea
 logs/
 target/

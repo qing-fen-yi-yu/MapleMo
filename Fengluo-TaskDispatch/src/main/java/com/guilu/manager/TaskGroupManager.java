@@ -5,7 +5,7 @@ import com.guilu.Event.TaskGroupExecutionEvent;
 import com.guilu.EventPublisher.AbstractEventPublisher;
 import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.dto.task.TaskGroupRunRequest;
-import com.guilu.domain.task.TaskGroupContext;
+import com.guilu.constants.TaskGroupContext;
 import com.guilu.domain.vo.TaskExecutionVo;
 import com.guilu.enums.TaskExecutionStatus;
 import com.guilu.exception.BusinessException.TaskException;
@@ -32,10 +32,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 任务组执行管理器。
- * <p>
- * 任务组使用独立的 Quartz 分组与任务克隆，不进入全局任务注册表，
- * 因此任务组执行与原任务、任务组之间互不影响。
+ * 任务组执行管理器
+ * 任务组使用独立的 Quartz 分组与任务克隆，不进入全局任务注册表
+ * 因此任务组执行与原任务、任务组之间互不影响
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -91,8 +90,10 @@ public class TaskGroupManager {
         }
     }
 
+    //当组任务一轮完成后执行发布事件校验是否继续执行任务组中的任务
     @EventListener(TaskExecutionEvent.class)
     public void onTaskExecution(TaskExecutionEvent event) {
+        //判断是否为组任务
         if (!(event.getTask() instanceof DispatchMFTask task) || !task.isGroupTask() || task.getGroupId() == null) {
             return;
         }
@@ -117,13 +118,17 @@ public class TaskGroupManager {
                 run.results.put(taskName, event.getInvokeRes());
                 run.completed.add(taskName);
                 if (!run.failed && !run.cancelled) {
+                    //遍历任务组中任务
                     for (String dependent : run.plan.dependents().getOrDefault(taskName, List.of())) {
+                        //执行前置任务的计数器--，操作判断是否能够进行执行
                         int remaining = run.remainingDeps.merge(dependent, -1, Integer::sum);
                         if (remaining == 0) {
+                            //若前置任务执行计数为0则调用该任务
                             try {
                                 scheduleTask(run, dependent);
                             } catch (Throwable e) {
                                 log.error("任务组下游任务调度失败: groupId={}, task={}", run.groupId, dependent, e);
+                                //存在失败任务则立刻停止任务
                                 failRun(run, dependent, e);
                                 break;
                             }
@@ -449,6 +454,15 @@ public class TaskGroupManager {
         }
     }
 
+    /**
+     * 任务组执行计划
+     * @param tasks        任务名 -> 本次运行克隆的任务实例
+     * @param dependencies 当前任务名 -> 直接前置任务名列表
+     * @param dependents   前置任务名 -> 直接依赖它的任务名列表（反向边）
+     * @param order        Kahn 拓扑排序后的任务名顺序
+     * @param roots        没有前置任务的根任务名列表
+     */
+
     private record GroupPlan(Map<String, DispatchMFTask> tasks,
                              Map<String, List<String>> dependencies,
                              Map<String, List<String>> dependents,
@@ -456,22 +470,34 @@ public class TaskGroupManager {
                              List<String> roots) {
     }
 
+    /**
+     * 任务组执行信息配置
+     */
     private static final class GroupRun {
+        //组Id
         private final Long groupId;
+        //任务组执行Id
         private final String runId;
         private final GroupPlan plan;
+        //任务组开始执行时间
         private final LocalDateTime startTime = LocalDateTime.now();
+        //尚未成功完成的直接前置任务数量
         private final Map<String, Integer> remainingDeps = new HashMap<>();
+        //已提交调度的任务
         private final Set<String> scheduled = new HashSet<>();
+//        已调度但尚未上报完成的任务
         private final Set<String> inFlight = new HashSet<>();
+        //已完成的任务
         private final Set<String> completed = new HashSet<>();
+        // 任务组执行返回结果上下文-便于下游任务执行与获取任务配置
         private final Map<String, Object> results = new HashMap<>();
+        // 任务执行处理器-class#method
         private final Map<String, String> handlers = new LinkedHashMap<>();
-        private boolean failed;
-        private boolean cancelled;
-        private boolean finished;
-        private Throwable failure;
-        private String failureTask;
+        private boolean failed; // 任务组失败标记
+        private boolean cancelled; //任务组取消标记
+        private boolean finished; //任务组完成标记
+        private Throwable failure; // 任务组失败异常信息
+        private String failureTask; // 触发异常的任务ID
 
         private GroupRun(Long groupId, String runId, GroupPlan plan) {
             this.groupId = groupId;

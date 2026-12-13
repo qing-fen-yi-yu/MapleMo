@@ -2,7 +2,7 @@ package com.guilu.domain;
 
 import com.guilu.Event.TaskExecutionEvent;
 import com.guilu.EventPublisher.AbstractEventPublisher;
-import com.guilu.domain.task.TaskGroupContext;
+import com.guilu.constants.TaskGroupContext;
 import com.guilu.enums.ConcurrencyType;
 import com.guilu.enums.TriggerType;
 import com.guilu.exception.BusinessException.TaskException;

@@ -8,7 +8,7 @@ import com.guilu.domain.DispatchMFTask;
 import com.guilu.domain.DispatchScheduledTask;
 import com.guilu.domain.Task;
 import com.guilu.domain.dto.task.TaskRegisterRequest;
-import com.guilu.domain.task.TaskGroupContext;
+import com.guilu.constants.TaskGroupContext;
 import com.guilu.domain.vo.TaskExecutionVo;
 import com.guilu.enums.ConcurrencyType;
 import com.guilu.enums.TaskExecutionStatus;
