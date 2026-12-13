@@ -6,25 +6,9 @@
 
 > 项目处于开发阶段。目前可以尝试本地线程池注册、查询与动态调参；远程配置下发、实例生效反馈和完整管理平台尚未完成。模块目录的存在不代表相应功能已交付。 已知问题与限制见文末“当前限制与后续方向”。
 
-
-## 技术基线与阅读顺序
-
-| 项目 | 当前配置 |
-| --- | --- |
-| Java | JDK 17 |
-| Spring Boot | 3.3.5 |
-| Spring Cloud | 2023.0.3 |
-| Spring Cloud Alibaba | 2023.0.1.0 |
-| 构建 | Maven 多模块工程，版本 `1.0-SNAPSHOT` |
-| 数据与基础设施 | MySQL / MyBatis-Plus、Redis、Nacos；搜索模块配置 Elasticsearch |
-| 观测 | Micrometer、Actuator、Prometheus Registry、MXBean 与 OSHI |
-
-版本以各模块 POM 为准。先阅读当前能力与项目结构，再按需接入动态线程池或 Starter；完整业务服务还需要数据库、缓存与配置中心。
-
 ## 项目解决什么问题
 
 业务服务通常包含邮件发送、异步处理、后台任务等线程池。线程池创建后，需要明确它的名称、当前运行状态、参数调整方式，以及服务关闭时由谁负责释放资源。
-
 枫落当前提供以下本地能力：
 
 - **统一注册**：发现明确标注的线程池 Bean、字段和无参方法，保存实际对象引用。
@@ -48,31 +32,7 @@
 | 配置管理 | 已有线程池配置与快照的数据模型、Mapper 和基础服务代码，尚未完成远程应用流程 |
 | 任务调度 | `Fengluo-TaskDispatch` 提供本地任务登记与执行；`@MFTask` 登记任务，`startup=true` 且配置 cron 时自动进入 Quartz，其余任务可通过 `TaskManager.schedule` 手动启动；`@Scheduled` 由 Spring 原生调度、本模块只收集其调度句柄；支持一次性 DAG 任务组执行（按依赖顺序调度、前置返回值传递、失败中断、整体日志聚合）；调度中心和分布式协调未实现 |
 | 监控中心与通知 | 模块已规划，集中管理与通知流程待建设                        |
-
-上表描述已有代码，整体验收状态见文末。线程池配置服务及任务管理 API 尚未形成完整的远程管理闭环；Quartz 在运行代码中用于 `@MFTask`，但尚未实现类似 XXL-JOB 的调度中心、分片、集群协调和运维界面。API 资产发现、行为基线、安全研判、防护回执与审计中心属于目标设计。
-
 ## 项目结构
-
-```text
-FengLuo/
-├── Fengluo-Common/                 # 公共响应、异常和工具
-├── Fengluo-Event/                  # 线程池配置/拒绝事件及 Spring 事件发布
-├── Fengluo-DynamicTP/              # 线程池注册、查询、原地调参、快照和生命周期
-├── Fengluo-TaskDispatch/           # @MFTask + Quartz、@Scheduled + TaskScheduler、任务组 DAG
-├── Fengluo-Monitor/
-│   ├── Fengluo-Monitor-Service/    # MXBean、GC 通知与 OSHI 系统采集
-│   └── Fengluo-Monitor-SDK/        # Micrometer Binder 与线程池指标采集
-├── Fengluo-Observability-Starter/  # 自动配置、Quartz 接入、动态线程池和观测 Starter
-├── Fengluo-Api/                    # 服务间调用基础类型
-├── Fengluo-Auth/auth-service/      # JWT、令牌存储、认证与权限基础设施
-├── Fengluo-User/                   # 用户、角色、菜单与登录业务
-├── Geteway/                        # 网关（仓库目录拼写）
-├── Fengluo-TPAndTaskConfig/        # 线程池/任务配置管理服务的启动模块
-├── Fengluo-Search/                 # Elasticsearch 接入基础
-├── Fengluo-Notice/                 # 通知模块骨架
-├── sql/                            # 本地数据库脚本
-```
-
 ### 当前架构与设计方案
 
 项目按 Maven 模块分层。底层公共模块提供通用类型和事件；动态线程池、任务调度、监控采集作为能力模块；Observability Starter 组合这些能力并通过 Spring Boot 自动配置接入业务服务；User、Gateway 和 TP/Task Config 是面向业务或管理入口的应用模块。
@@ -103,18 +63,7 @@ task:
 注意：`SPRINGSCHEDULED` 要求应用已启用 `@EnableScheduling`，否则缺少 `ScheduledAnnotationBeanPostProcessor`，注册器无法创建；本模块不会重复调度 `@Scheduled` 方法。`Fengluo-TPAndTaskConfig` 启动类已启用 `@EnableScheduling`。未显式命名的任务 ID 含 Snowflake 序号，重启后会变化；需要稳定标识时请显式设置 `name`。
 
 ## 快速体验动态线程池
-
-### 1. 环境与构建
-
-准备 JDK 17、Maven 3.x，通过 `java -version` 与 `mvn -version` 确认 Maven 使用 JDK 17。构建与验证状态见文末；在仓库根目录安装 Starter 及其依赖：
-
-```shell
-mvn -pl Fengluo-Observability-Starter -am install
-```
-
-线程池的注册、查询与调参在进程内完成，不访问 MySQL 或 Redis。但当前 `DynamicPoolAutoConfiguration` 中的 `TpMetaDataReporter` Bean 依赖 Nacos 的 `NacosDiscoveryProperties`、`NacosServiceRegistry` 和 `NacosRegistration`，而 Starter 对 `spring-cloud-starter-alibaba-nacos-discovery` 是 `optional` 依赖。因此开启 `monitor.threadpool.dynamic.enabled=true` 的应用需要自行引入并启用 Nacos 服务发现，否则很可能在启动阶段失败（尚未做无 Nacos 环境的启动验证）。线程池实现位于 Fengluo-DynamicTP，Bean 自动配置由 Observability-Starter 提供；当前依赖链尚不是独立的纯 JDK Core。
-
-### 2. 在 Spring Boot 应用中引入依赖
+### 1. 在 Spring Boot 应用中引入依赖
 
 ```xml
 <dependency>
@@ -135,7 +84,7 @@ monitor:
       enabled: true
 ```
 
-### 3. 注册业务线程池
+### 2. 注册业务线程池
 
 在业务配置类中声明：
 
@@ -167,7 +116,7 @@ public class BusinessPoolConfiguration {
 
 也支持标注普通 Bean 的字段或无参、非 `@Bean` 方法；它们按注解名与注册器传入名称解析，详见动态线程池文档。标注方法会在扫描时调用，业务应使用注册后的同一对象提交任务。
 
-### 4. 查询与调整
+### 3. 查询与调整
 
 在线程池完成注册后调用：
 
@@ -419,6 +368,8 @@ public void taskB(TaskGroupContext context) {
 
 运行状态保存在进程内，应用重启后丢失；强制中断依赖业务方法响应中断标志。完整设计、核心代码与测试说明见 [`doc/task-group-execution.md`](doc/任务组调度执行说明.md)。
 
+具体的任务组调度执行说明请参见[任务组调度执行说明](doc/任务组调度执行说明.md)。
+
 ## 接入可观测性 Starter
 
 先在仓库根目录安装 Starter 及其依赖：
@@ -610,13 +561,3 @@ server:
 | 直连用户服务登录 | `POST http://localhost:10010/maple/user/login` |
 
 上述路径依赖用户服务配置的 `/maple` context-path；网关保留此前缀。地址和端口以实际配置为准。登录需要验证码，不能只提交用户名和密码。
-
-## 当前限制与后续方向
-- Spring 接入和核心实现仍在同一模块，后续计划拆分 Core 与 Starter。
-- 本地调参不代表跨实例同步；Nacos 下发、配置版本、实例应用结果与失败补偿待实现。
-- DynamicTP 自带自动配置清单仍引用 Starter 中的类，单独引入 DynamicTP 的装配边界需进一步梳理。
-- Quartz 是当前 `MFTASK` 的执行引擎；中心化任务管理 API、集群协调/分片仍需建设。通知投递、集中监控和业务日志检索也尚未形成完整链路。
-- 任务组运行状态保存在应用内存中，应用重启后丢失；强制中断依赖业务方法响应中断标志，纯 CPU 任务可能继续执行到自然结束。任务组请求应指向具体实例，`instanceConfig` 匹配多个实例时每个实例会各自执行一份任务组。
-- `Fengluo-TPAndTaskConfig` 当前配置为 `fl.auth.resource.enable: false`，其线程池与任务管理接口没有鉴权，不应暴露到不可信网络。
-- 网关鉴权过滤器通过阻塞式 `StringRedisTemplate` 访问 Redis，运行在响应式线程上；网关也会聚合所有服务实例元数据中上报的免登录路径。
-- 线程池快照经 Nacos 实例元数据上报，仅在应用就绪和配置更新后的定时刷新。
