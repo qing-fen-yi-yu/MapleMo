@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
 
 import com.guilu.enums.ChannelType;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -31,25 +32,29 @@ public class AlertChannel implements Serializable {
     /**
      * 主键ID
      */
-    @TableId(value = "id", type = IdType.AUTO)
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /**
      * 告警渠道名称
      */
     @TableField("channel_name")
+    @NotNull
     private String channelName;
 
     /**
      * 告警渠道类型：飞书、钉钉、企业微信、邮件
      */
     @TableField("channel_type")
+    @NotNull
     private ChannelType channelType;
-
+    @TableField("webhook_url")
+    private String webhookUrl;
     /**
      * 渠道配置参数
      */
     @TableField("config_json")
+    @NotNull
     private String configJson;
 
     /**

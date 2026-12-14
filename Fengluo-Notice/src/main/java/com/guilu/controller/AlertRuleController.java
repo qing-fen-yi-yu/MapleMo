@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-12-13
  */
 @RestController
-@RequestMapping("/alert-rule")
+@RequestMapping("/notice/alert/rule")
 @RequiredArgsConstructor
 public class AlertRuleController {
     private final IAlertRuleService ruleService;

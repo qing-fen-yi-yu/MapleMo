@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-12-13
  */
 @RestController
-@RequestMapping("/alert-rule-channel")
+@RequestMapping("/notice/alert/rule/channel")
 @RequiredArgsConstructor
 public class AlertRuleChannelController {
     private final IAlertChannelService channelService;

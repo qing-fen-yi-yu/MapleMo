@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-12-13
  */
 @RestController
-@RequestMapping("/alert-event")
+@RequestMapping("/notice/alert/event")
 @RequiredArgsConstructor
 public class AlertEventController {
     private final IAlertEventService alertEventService;

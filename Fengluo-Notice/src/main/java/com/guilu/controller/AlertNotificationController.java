@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-12-13
  */
 @RestController
-@RequestMapping("/alert-notification")
+@RequestMapping("/notice/alert/notification")
 @RequiredArgsConstructor
 public class AlertNotificationController {
     private final IAlertNotificationService alertNotificationService;

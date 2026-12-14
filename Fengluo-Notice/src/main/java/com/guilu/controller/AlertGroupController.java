@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @since 2026-12-13
  */
 @RestController
-@RequestMapping("/alert-group")
+@RequestMapping("/notice/alert/group")
 @RequiredArgsConstructor
 public class AlertGroupController {
     private final IAlertGroupService alertGroupService;
