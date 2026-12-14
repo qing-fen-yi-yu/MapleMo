@@ -1,6 +1,8 @@
 package com.guilu.controller;
 
 
+import com.guilu.service.IAlertChannelService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import org.springframework.web.bind.annotation.RestController;
@@ -15,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/alert-channel")
+@RequiredArgsConstructor
 public class AlertChannelController {
+    private final IAlertChannelService alertChannelService;
 
 }

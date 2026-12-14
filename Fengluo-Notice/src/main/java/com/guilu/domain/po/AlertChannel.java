@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
+
+import com.guilu.enums.ChannelType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -42,7 +44,7 @@ public class AlertChannel implements Serializable {
      * 告警渠道类型：飞书、钉钉、企业微信、邮件
      */
     @TableField("channel_type")
-    private String channelType;
+    private ChannelType channelType;
 
     /**
      * 渠道配置参数

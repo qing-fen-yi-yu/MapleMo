@@ -1,6 +1,8 @@
 package com.guilu.controller;
 
 
+import com.guilu.service.IAlertEventService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import org.springframework.web.bind.annotation.RestController;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/alert-event")
+@RequiredArgsConstructor
 public class AlertEventController {
-
+    private final IAlertEventService alertEventService;
 }

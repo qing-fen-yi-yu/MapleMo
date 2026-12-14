@@ -13,7 +13,7 @@ public enum ChannelType {
 
     @JsonValue
     @EnumValue
-    private Integer val;
+    private final Integer val;
     ChannelType(Integer val){
         this.val = val;
     }

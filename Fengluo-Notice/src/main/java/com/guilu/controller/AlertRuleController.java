@@ -1,6 +1,8 @@
 package com.guilu.controller;
 
 
+import com.guilu.service.IAlertRuleService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import org.springframework.web.bind.annotation.RestController;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/alert-rule")
+@RequiredArgsConstructor
 public class AlertRuleController {
-
+    private final IAlertRuleService ruleService;
 }
