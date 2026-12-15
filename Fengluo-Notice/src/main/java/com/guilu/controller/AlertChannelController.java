@@ -9,11 +9,7 @@ import com.guilu.service.IAlertChannelService;
 import io.swagger.annotations.ApiOperation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.function.Function;
 
@@ -42,5 +38,22 @@ public class AlertChannelController {
         }
         return Result.success();
     }
+    @PostMapping("/test")
+    @ApiOperation("测试渠道配置")
+    public Result<String> test(@Valid @RequestBody AlertChannel alertChannel){
+        alertChannelService.test(alertChannel);
+        return Result.success();
+    }
+    @PostMapping("/testById/{channelId}")
+    @ApiOperation("测试已添加的渠道配置")
+    public Result<Void> testById(@PathVariable Long channelId){
+        alertChannelService.testById(channelId);
+        return Result.success();
+    }
 
+    @GetMapping("getById/{channelId}")
+    @ApiOperation("根据Id获取渠道配置")
+    public Result<AlertChannel> getById(@PathVariable Long channelId){
+        return Result.success(alertChannelService.getById(channelId));
+    }
 }

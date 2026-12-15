@@ -2,6 +2,7 @@ package com.guilu.service;
 
 import com.guilu.domain.po.AlertChannel;
 import com.baomidou.mybatisplus.extension.service.IService;
+import jakarta.validation.Valid;
 
 /**
  * <p>
@@ -13,4 +14,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IAlertChannelService extends IService<AlertChannel> {
 
+    void testById(Long channelId);
+
+    void test(@Valid AlertChannel alertChannel);
 }

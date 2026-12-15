@@ -56,6 +56,8 @@ public class AlertChannel implements Serializable {
     @TableField("config_json")
     @NotNull
     private String configJson;
+    @TableField("timeout")
+    private Integer timeout;
 
     /**
      * 是否启用：0否，1是

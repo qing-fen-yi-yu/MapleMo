@@ -22,9 +22,12 @@ public enum ChannelType {
     MAIL(0, channel -> {
         String configJson = channel.getConfigJson();
         MailConfig mailConfig = JsonUtils.toBean(configJson, MailConfig.class);
+        if(mailConfig.getPort() != 587 && mailConfig.getPort() != 465){
+            throw new BadDataException("不存在该端口");
+        }
         if(StringUtils.isBlank(mailConfig.getSendMail()) || StringUtils.isBlank(mailConfig.getHost()) ||
         StringUtils.isBlank(mailConfig.getRecipients())){
-            throw new BadDataException("邮箱配置错误");
+            return false;
         }
         return false;
     }),
