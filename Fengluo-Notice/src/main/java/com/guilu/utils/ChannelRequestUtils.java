@@ -16,10 +16,13 @@ import java.util.Base64;
 
 public class ChannelRequestUtils {
     /**
-     * 消息体全部进行UTF8
-     * return 根据channelType与configJson构建请求,并对进行发送的信息转换为UTF8编码格式
+     * 消息体全部进行UTF8，不包含邮件类型
+     * @return 根据channelType构建请求
      */
     public static HttpRequest createHttpRequest(ChannelType channelType,String configJson,String title,String content){
+        if(channelType == ChannelType.MAIL){
+            throw new BadDataException("邮件类型无法创建");
+        }
         return channelType.getChannelConfigUtils().createHttpRequest(configJson,title,content);
     }
 

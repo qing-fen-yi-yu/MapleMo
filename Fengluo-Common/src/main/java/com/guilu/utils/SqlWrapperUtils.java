@@ -25,7 +25,7 @@ public class SqlWrapperUtils {
      * @param prefix
      * @return
      */
-    public static String getSqlCoumns(Class<?> clazz, String prefix) {
+    public static String getSqlColumns(Class<?> clazz, String prefix) {
 
         Field[] fields = ReflectUtils.getFields(clazz);
         if (ArrayUtils.isEmpty(fields)) {

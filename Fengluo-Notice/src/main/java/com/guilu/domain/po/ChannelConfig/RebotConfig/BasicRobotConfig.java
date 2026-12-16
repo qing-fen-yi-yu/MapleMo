@@ -11,6 +11,6 @@ public class BasicRobotConfig {
     private String url;
     private String key;
     public boolean validBasicConfig(){
-        return !StringUtils.isBlank(url) && !StringUtils.isBlank(key);
+        return !StringUtils.isBlank(url);
     }
 }

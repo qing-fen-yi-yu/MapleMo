@@ -9,6 +9,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 @Setter
 @Getter
@@ -49,4 +50,8 @@ public abstract class ChannelConfigUtils {
         }
     }
 
+    public abstract boolean validResponse(HttpResponse<String> stringHttpResponse);
+    public boolean validBasicResponse(HttpResponse<String> response){
+        return response.statusCode() == 200;
+    }
 }

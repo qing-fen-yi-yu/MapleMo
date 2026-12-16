@@ -6,6 +6,7 @@ import com.guilu.utils.JsonUtils;
 
 import java.net.URI;
 import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 
 public class QwChannelConfigUtils extends ChannelConfigUtils {
@@ -37,5 +38,10 @@ public class QwChannelConfigUtils extends ChannelConfigUtils {
     @Override
     public String getDefaultWEBHOOKURL() {
         return this.DEFAULTWEBHOOKURL;
+    }
+    @Override
+    public boolean validResponse(HttpResponse<String> stringHttpResponse) {
+        return validBasicResponse(stringHttpResponse)&&
+                JsonUtils.parseObj(stringHttpResponse.body()).get("errcode").equals(0);
     }
 }

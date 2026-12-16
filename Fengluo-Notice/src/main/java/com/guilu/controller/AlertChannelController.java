@@ -1,12 +1,15 @@
 package com.guilu.controller;
 
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.guilu.domain.Result;
+import com.guilu.domain.dto.AlertChannelPageQueryDTO;
 import com.guilu.domain.po.AlertChannel;
 import com.guilu.enums.ChannelType;
 import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.service.IAlertChannelService;
 import com.guilu.utils.MailUtils;
+import com.guilu.utils.ObjectUtils;
 import io.swagger.annotations.ApiOperation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -59,5 +62,19 @@ public class AlertChannelController {
     @ApiOperation("根据Id获取渠道配置")
     public Result<AlertChannel> getById(@PathVariable Long channelId){
         return Result.success(alertChannelService.getById(channelId));
+    }
+    @PutMapping("/update")
+    @ApiOperation("更修渠道配置")
+    public Result<Void> updateChannelConfig(@RequestBody AlertChannel alertChannel){
+        if(ObjectUtils.isEmpty(alertChannel.getId())){
+            throw new BadDataException("更新渠道配置Id禁止为空");
+        }
+        alertChannelService.updateById(alertChannel);
+        return Result.success();
+    }
+    @GetMapping("get/page")
+    @ApiOperation("分页获取配置")
+    public Result<Page<AlertChannel>> pageQueryChannel(@RequestBody AlertChannelPageQueryDTO alertChannelPageQueryDTO){
+        return Result.success(alertChannelService.pageQueryChannel(alertChannelPageQueryDTO));
     }
 }
