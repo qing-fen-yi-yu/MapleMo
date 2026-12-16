@@ -106,4 +106,13 @@ public class MailUtils {
         }
         return addresses;
     }
+
+    public static boolean validMainConfig(String configJson){
+        MailConfig mailConfig = JsonUtils.toBean(configJson, MailConfig.class);
+        if(StringUtils.isBlank(mailConfig.getSendMail()) || StringUtils.isBlank(mailConfig.getHost()) ||
+                StringUtils.isBlank(mailConfig.getRecipients())){
+            return false;
+        }
+        return true;
+    }
 }

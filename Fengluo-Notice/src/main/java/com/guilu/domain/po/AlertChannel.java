@@ -48,8 +48,6 @@ public class AlertChannel implements Serializable {
     @TableField("channel_type")
     @NotNull
     private ChannelType channelType;
-    @TableField("webhook_url")
-    private String webhookUrl;
     /**
      * 渠道配置参数
      */

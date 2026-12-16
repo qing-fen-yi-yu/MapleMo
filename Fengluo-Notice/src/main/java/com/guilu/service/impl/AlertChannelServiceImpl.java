@@ -6,11 +6,10 @@ import com.guilu.enums.ChannelType;
 import com.guilu.mapper.AlertChannelMapper;
 import com.guilu.service.IAlertChannelService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.guilu.utils.ChannelUtils;
+import com.guilu.utils.ChannelRequestUtils;
 import com.guilu.utils.MailUtils;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -39,11 +38,10 @@ public class AlertChannelServiceImpl extends ServiceImpl<AlertChannelMapper, Ale
         if(channelType == ChannelType.MAIL){
             MailUtils.sendTest(configJson, MailConfig.class);
         }
-        String webhookUrl = alertChannel.getWebhookUrl();
         Integer timeout = alertChannel.getTimeout();
-        HttpClient httpClient = ChannelUtils.createHttpClient(timeout);
+        HttpClient httpClient = ChannelRequestUtils.createHttpClient(timeout);
         HttpRequest httpRequest =
-                ChannelUtils.createHttpRequest(channelType, webhookUrl, configJson, "MMo枫落知秋(*ˊ˘ˋ*)", "这是一条测试消息");
+                ChannelRequestUtils.createHttpRequest(channelType, configJson, "MMo枫落知秋(*ˊ˘ˋ*)", "这是一条测试消息");
         httpClient.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofString());
     }
 

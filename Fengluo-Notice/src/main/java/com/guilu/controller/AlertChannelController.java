@@ -6,12 +6,11 @@ import com.guilu.domain.po.AlertChannel;
 import com.guilu.enums.ChannelType;
 import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.service.IAlertChannelService;
+import com.guilu.utils.MailUtils;
 import io.swagger.annotations.ApiOperation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.function.Function;
 
 /**
  * <p>
@@ -29,9 +28,14 @@ public class AlertChannelController {
     @PostMapping("/add")
     @ApiOperation("添加渠道配置")
     public Result<Void> addChannel(@Valid @RequestBody AlertChannel alertChannel){
-        Function<AlertChannel, Boolean> valid = alertChannel.getChannelType().getValid();
-        Boolean apply = valid.apply(alertChannel);
-        if(apply){
+        ChannelType channelType = alertChannel.getChannelType();
+        boolean validRes;
+        if(channelType == ChannelType.MAIL){
+            validRes = MailUtils.validMainConfig(alertChannel.getConfigJson());
+        } else {
+            validRes = channelType.getChannelConfigUtils().validChannelInfo(alertChannel);
+        }
+        if(validRes){
             alertChannelService.save(alertChannel);
         } else {
             throw new BadDataException("配置错误");
