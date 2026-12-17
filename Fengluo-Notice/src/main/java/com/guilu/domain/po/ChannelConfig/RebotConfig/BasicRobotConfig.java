@@ -10,6 +10,8 @@ import lombok.Data;
 public class BasicRobotConfig {
     private String url;
     private String key;
+    //todo at功能
+    private String receivers;
     public boolean validBasicConfig(){
         return !StringUtils.isBlank(url);
     }

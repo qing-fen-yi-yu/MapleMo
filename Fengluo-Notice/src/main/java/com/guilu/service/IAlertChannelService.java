@@ -25,4 +25,5 @@ public interface IAlertChannelService extends IService<AlertChannel> {
 
     boolean sendInfo(ChannelType channelType, String configJson,long timeout ,String title, String content);
     boolean sendInfo(AlertChannel alertChannel,String title,String content);
+    boolean sendInfo(Long id,String title,String content);
 }

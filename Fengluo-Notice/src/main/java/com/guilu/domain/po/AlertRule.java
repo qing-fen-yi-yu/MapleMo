@@ -7,6 +7,9 @@ import java.time.LocalTime;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
+
+import com.guilu.enums.AlertSeverityType;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -37,18 +40,21 @@ public class AlertRule implements Serializable {
      * 告警规则名称
      */
     @TableField("rule_name")
+    @NotNull
     private String ruleName;
 
     /**
      * 监控指标类型
      */
     @TableField("metric_type")
+    @NotNull
     private String metricType;
 
     /**
      * 告警条件表达式
      */
     @TableField("expression")
+    @NotNull
     private String expression;
 
     /**
@@ -61,7 +67,7 @@ public class AlertRule implements Serializable {
      * 告警级别：info/warn/err
      */
     @TableField("severity")
-    private String severity;
+    private AlertSeverityType severity;
 
     /**
      * 所属告警分组ID

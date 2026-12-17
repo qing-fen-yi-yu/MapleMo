@@ -1,5 +1,7 @@
 package com.guilu.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.guilu.domain.dto.AlertRuleChannelQueryDto;
 import com.guilu.domain.po.AlertRuleChannel;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -13,4 +15,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IAlertRuleChannelService extends IService<AlertRuleChannel> {
 
+    Page<AlertRuleChannel> pageQueryRuleChannel(AlertRuleChannelQueryDto alertRuleChannelQueryDto);
+
+    void testRuleChannel(Long id);
 }

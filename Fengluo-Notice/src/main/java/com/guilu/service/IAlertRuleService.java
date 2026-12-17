@@ -1,7 +1,10 @@
 package com.guilu.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.guilu.domain.dto.AlertRulePageQueryDto;
 import com.guilu.domain.po.AlertRule;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.guilu.enums.AlertSeverityType;
 
 /**
  * <p>
@@ -13,4 +16,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IAlertRuleService extends IService<AlertRule> {
 
+    Page<AlertRule> pageQuery(AlertRulePageQueryDto alertRulePageQueryDto);
 }

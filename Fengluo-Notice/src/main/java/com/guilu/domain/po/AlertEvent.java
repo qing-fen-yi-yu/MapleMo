@@ -6,6 +6,9 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
+
+import com.guilu.enums.AlertSeverityType;
+import com.guilu.enums.AlertStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -90,7 +93,7 @@ public class AlertEvent implements Serializable {
      * 告警级别：info/warn/err
      */
     @TableField("severity")
-    private String severity;
+    private AlertSeverityType severity;
 
     /**
      * 告警来源
@@ -102,7 +105,7 @@ public class AlertEvent implements Serializable {
      * 告警状态：0告警中，1已恢复，2已确认，3已关闭
      */
     @TableField("status")
-    private Integer status;
+    private AlertStatus status;
 
     /**
      * 告警首次触发时间

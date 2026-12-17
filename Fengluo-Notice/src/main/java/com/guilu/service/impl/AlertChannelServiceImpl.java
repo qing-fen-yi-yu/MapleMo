@@ -71,4 +71,9 @@ public class AlertChannelServiceImpl extends ServiceImpl<AlertChannelMapper, Ale
         return sendInfo(alertChannel.getChannelType(),alertChannel.getConfigJson(),alertChannel.getTimeout(),title,content);
     }
 
+    @Override
+    public boolean sendInfo(Long id, String title, String content) {
+        return sendInfo(getById(id),title,content);
+    }
+
 }

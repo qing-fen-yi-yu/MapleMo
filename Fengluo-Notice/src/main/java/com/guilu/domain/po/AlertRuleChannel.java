@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
+
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -36,11 +38,13 @@ public class AlertRuleChannel implements Serializable {
      * 告警规则ID
      */
     @TableField("rule_id")
+    @NotNull(message = "规则Id关联禁止为空")
     private Long ruleId;
 
     /**
      * 告警渠道ID
      */
+    @NotNull(message = "渠道Id配置禁止为空")
     @TableField("channel_id")
     private Long channelId;
 
