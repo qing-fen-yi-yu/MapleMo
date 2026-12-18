@@ -11,6 +11,7 @@ import com.guilu.enums.PoolStatus;
 import com.guilu.enums.RejectHandlerType;
 import com.guilu.enums.ThreadFactoryType;
 import com.guilu.exception.BusinessException.BadDataException;
+import lombok.Getter;
 import org.springframework.util.StringUtils;
 
 import java.util.Locale;
@@ -19,6 +20,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class DynamicPool extends ThreadPoolExecutor {
+    @Getter
     private final Long threadId;
     private volatile String threadName;
     private volatile TimeUnit timeUnit;
@@ -31,6 +33,17 @@ public class DynamicPool extends ThreadPoolExecutor {
                              RejectedExecutionHandler handler) {
         super(corePoolSize, maximumPoolSize, keepAliveTime, unit, workQueue, threadFactory, handler);
         this.threadId = id;
+        this.threadName = threadName;
+        this.timeUnit = unit;
+    }
+    public DynamicPool(String threadName,
+            int corePoolSize, int maximumPoolSize,
+            long keepAliveTime, TimeUnit unit,
+            BlockingQueue<Runnable> workQueue,
+            ThreadFactory threadFactory,
+            RejectedExecutionHandler handler) {
+        super(corePoolSize, maximumPoolSize, keepAliveTime, unit, workQueue, threadFactory, handler);
+        this.threadId = nextPoolId();
         this.threadName = threadName;
         this.timeUnit = unit;
     }
@@ -50,6 +63,28 @@ public class DynamicPool extends ThreadPoolExecutor {
         if (threadPoolConfig.getAllowCoreThreadTimeout() != null) {
             allowCoreThreadTimeOut(threadPoolConfig.getAllowCoreThreadTimeout() == 1);
         }
+    }
+    public DynamicPool(CommonThreadPoolConfig threadPoolConfig){
+        super(
+                threadPoolConfig.getCorePoolSize()
+                , threadPoolConfig.getMaxPoolSize(),
+                threadPoolConfig.getKeepAliveSeconds(),
+                TimeUnit.SECONDS,
+                createBlockingType(threadPoolConfig.getBlockingQueueType(), threadPoolConfig.getQueueCapacity()),
+                createThreadFactory(threadPoolConfig.getThreadFactory()),
+                createRejectHandler(threadPoolConfig.getRejectedPolicy())
+        );
+        this.threadId = nextPoolId();
+        this.threadName = threadPoolConfig.getPoolName();
+        this.timeUnit = TimeUnit.SECONDS;
+        if (threadPoolConfig.getAllowCoreThreadTimeout() != null) {
+            allowCoreThreadTimeOut(threadPoolConfig.getAllowCoreThreadTimeout() == 1);
+        }
+    }
+    // 内置Id生成器
+    private static final AtomicLong POOL_ID_SEQ = new AtomicLong(0L);
+    protected static Long nextPoolId() {
+        return POOL_ID_SEQ.incrementAndGet();
     }
     public static ThreadFactory createThreadFactory(ThreadFactoryType threadFactoryType) {
         if(threadFactoryType == ThreadFactoryType.DYNAMIC)
@@ -129,9 +164,7 @@ public class DynamicPool extends ThreadPoolExecutor {
     public String getThreadPoolName() {
         return this.threadName;
     }
-    public Long getThreadId() {
-        return this.threadId;
-    }
+
     public long getTaskCount() {
         return super.getTaskCount(); //获取任务数量
     }
@@ -186,7 +219,7 @@ public class DynamicPool extends ThreadPoolExecutor {
             throw new BadDataException("Alive Time 设定违法");
         }
         TimeUnit timeUnit1 = this.timeUnit;
-        if (!(StringUtils.isEmpty(unit))){
+        if (!(unit == null || unit.isBlank())){
             timeUnit1 = creatTimeUnit(unit);
         }
 
@@ -200,7 +233,7 @@ public class DynamicPool extends ThreadPoolExecutor {
     }
 
     public void setThreadPoolName(String threadPoolName){
-        if (StringUtils.isEmpty(threadPoolName)){
+        if (threadPoolName == null || threadPoolName.isBlank()){
             return;
         }
         this.threadName = threadPoolName;
@@ -247,7 +280,7 @@ public class DynamicPool extends ThreadPoolExecutor {
         return totalTime.get();
     }
     public Long getAvgTaskTimeNanos()  {
-        Long n = numTasks.get();
+        long n = numTasks.get();
         return n == 0 ? 0 : totalTime.get() / n;
     }
 }
