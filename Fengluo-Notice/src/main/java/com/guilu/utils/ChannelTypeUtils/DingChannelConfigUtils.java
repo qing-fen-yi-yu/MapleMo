@@ -1,6 +1,9 @@
 package com.guilu.utils.ChannelTypeUtils;
 
+import cn.hutool.json.JSONArray;
+import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.guilu.domain.po.ChannelConfig.RebotConfig.BasicRobotConfig;
 import com.guilu.domain.po.ChannelConfig.RebotConfig.DingConfig;
 import com.guilu.utils.ChannelRequestUtils;
 import com.guilu.utils.JsonUtils;
@@ -10,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 public class DingChannelConfigUtils extends ChannelConfigUtils {
     private final String DEFAULTWEBHOOKURL = "https://oapi.dingtalk.com/robot/send";
@@ -20,13 +24,29 @@ public class DingChannelConfigUtils extends ChannelConfigUtils {
         if(StringUtils.isNotBlank(bean.getKeyword())){
             content+="\nkeyword"+bean.getKeyword();
         }
-        String body = JSONUtil.createObj()
-                .set("msgtype","markdown")
+        List<String> atUserID = filterAtUserID(JsonUtils.toBean(configJson, BasicRobotConfig.class).getReceivers());
+        JSONObject bodyJson =
+                JSONUtil.createObj();
+        if(atUserID.isEmpty()){
+            bodyJson.set("at",JsonUtils.createObj().set("isAtAll",true));
+        } else {
+            JSONArray array = JsonUtils.createArray();
+            array.addAll(atUserID);
+            bodyJson.set("at",JsonUtils.createObj().set("atUserIds",array));
+            StringBuilder stringBuilder = new StringBuilder();
+            for (String userIds : atUserID) {
+                stringBuilder.append("@").append(userIds);
+            }
+            content+="\n"+ stringBuilder;
+        }
+        bodyJson.set("msgtype", "markdown")
                 .set("markdown",
                         JSONUtil.createObj()
-                                .set("title",title)
-                                .set("text",content))
-                .toString();
+                                .set("title", title)
+                                .set("text", content));
+
+        String body = bodyJson.toJSONString(0);
+        System.out.println(body);
         HttpRequest.BodyPublisher bodyPublisher = HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8);
         requestBuilder.POST(bodyPublisher);
     }

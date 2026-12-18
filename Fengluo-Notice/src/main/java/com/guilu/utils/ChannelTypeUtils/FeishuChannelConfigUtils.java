@@ -12,6 +12,7 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 public class FeishuChannelConfigUtils extends ChannelConfigUtils {
     private final String DEFAULTWEBHOOKURL = "https://open.feishu.cn/open-apis/bot/v2/hook/";
@@ -30,13 +31,21 @@ public class FeishuChannelConfigUtils extends ChannelConfigUtils {
             content+="\nkeyword"+fsConfig.getKeyWord();
         }
         String[] lines = content.split("\\r?\\n");
-        JSONArray paragraphArray = JSONUtil.createArray();
-        for (String line : lines) {
-            paragraphArray.add(JSONUtil.createArray().set(
-                    JSONUtil.createObj().set("tag", "text").set("text", line)
-            ));
-        }
 
+        JSONArray paragraphArray = JSONUtil.createArray();
+        JSONArray contentBody = JSONUtil.createArray();
+        for (String line : lines) {
+            contentBody.set(JSONUtil.createObj().set("tag", "text").set("text", line));
+        }
+        //at功能
+        List<String> receivers = fsConfig.getReceivers();
+        List<String> list = filterAtUserID(receivers);
+        if(list.isEmpty()){
+            contentBody.set(JSONUtil.createObj().set("tag","at").set("user_id","all"));
+        } else {
+            receivers.forEach(receiver -> contentBody.set(JSONUtil.createObj().set("tag","at").set("user_id",receiver)));
+        }
+        paragraphArray.set(contentBody);
         JSONObject postContent = JSONUtil.createObj()
                 .set("title", title)
                 .set("content", paragraphArray);

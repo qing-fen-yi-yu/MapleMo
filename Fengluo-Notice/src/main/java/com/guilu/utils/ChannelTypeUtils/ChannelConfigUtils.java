@@ -3,6 +3,7 @@ package com.guilu.utils.ChannelTypeUtils;
 import com.guilu.domain.po.AlertChannel;
 import com.guilu.domain.po.ChannelConfig.RebotConfig.BasicRobotConfig;
 import com.guilu.exception.BusinessException.BadDataException;
+import com.guilu.utils.CollUtils;
 import com.guilu.utils.JsonUtils;
 import com.guilu.utils.StringUtils;
 import lombok.Getter;
@@ -10,6 +11,8 @@ import lombok.Setter;
 
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Objects;
 
 @Setter
 @Getter
@@ -53,5 +56,14 @@ public abstract class ChannelConfigUtils {
     public abstract boolean validResponse(HttpResponse<String> stringHttpResponse);
     public boolean validBasicResponse(HttpResponse<String> response){
         return response.statusCode() == 200;
+    }
+    public List<String> filterAtUserID(List<String> userIDs){
+        if(userIDs == null || userIDs.isEmpty()){
+            return CollUtils.emptyList();
+        }
+        return userIDs.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty()).toList();
     }
 }
