@@ -19,7 +19,7 @@ import lombok.experimental.Accessors;
  * </p>
  *
  * @author 归鹭
- * @since 2026-12-13
+ * @since 2026-12-18
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
@@ -34,18 +34,6 @@ public class AlertEvent implements Serializable {
      */
     @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
-
-    /**
-     * 告警事件业务ID，全局唯一
-     */
-    @TableField("event_id")
-    private String eventId;
-
-    /**
-     * 告警指纹，用于去重
-     */
-    @TableField("fingerprint")
-    private String fingerprint;
 
     /**
      * 告警规则ID
@@ -96,12 +84,6 @@ public class AlertEvent implements Serializable {
     private AlertSeverityType severity;
 
     /**
-     * 告警来源
-     */
-    @TableField("source")
-    private String source;
-
-    /**
      * 告警状态：0告警中，1已恢复，2已确认，3已关闭
      */
     @TableField("status")
@@ -126,12 +108,6 @@ public class AlertEvent implements Serializable {
     private Long durationMs;
 
     /**
-     * 最近一次检测到该告警的时间
-     */
-    @TableField("last_seen_at")
-    private LocalDateTime lastSeenAt;
-
-    /**
      * 告警累计出现次数
      */
     @TableField("count")
@@ -144,22 +120,9 @@ public class AlertEvent implements Serializable {
     private String traceId;
 
     /**
-     * 告警事件描述
-     */
-    @TableField("description")
-    private String description;
-
-    /**
      * 记录创建时间
      */
     @TableField("created_at")
     private LocalDateTime createdAt;
-
-    /**
-     * 记录最后更新时间
-     */
-    @TableField("updated_at")
-    private LocalDateTime updatedAt;
-
 
 }

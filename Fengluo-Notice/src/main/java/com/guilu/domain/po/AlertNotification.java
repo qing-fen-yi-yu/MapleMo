@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import java.io.Serializable;
 
 import com.guilu.enums.ChannelType;
+import com.guilu.enums.NotificationStatus;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
@@ -74,7 +75,7 @@ public class AlertNotification implements Serializable {
      * 通知状态：0待发送，1发送中，2发送成功，3发送失败，4重试耗尽
      */
     @TableField("status")
-    private Integer status;
+    private NotificationStatus status;
 
     /**
      * 当前已重试次数

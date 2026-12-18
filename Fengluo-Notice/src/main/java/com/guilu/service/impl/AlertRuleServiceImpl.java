@@ -5,11 +5,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.guilu.domain.dto.AlertRulePageQueryDto;
 import com.guilu.domain.po.AlertRule;
 import com.guilu.domain.query.QueryPage;
+import com.guilu.mapper.AlertRuleChannelMapper;
 import com.guilu.mapper.AlertRuleMapper;
 import com.guilu.service.IAlertRuleService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.guilu.utils.queryUtil.QueryCreateUtils;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * <p>
@@ -20,12 +25,25 @@ import org.springframework.stereotype.Service;
  * @since 2026-12-13
  */
 @Service
+@RequiredArgsConstructor
 public class AlertRuleServiceImpl extends ServiceImpl<AlertRuleMapper, AlertRule> implements IAlertRuleService {
     private final QueryCreateUtils<AlertRule> queryCreateUtils = new QueryCreateUtils<>();
+
+    private final AlertRuleChannelMapper alertRuleChannelMapper;
+
     @Override
     public Page<AlertRule> pageQuery(AlertRulePageQueryDto alertRulePageQueryDto) {
         QueryWrapper<AlertRule> alertRuleQueryWrapper = queryCreateUtils.generateQueryWrapper(alertRulePageQueryDto);
         QueryPage page = alertRulePageQueryDto.getPage();
         return page(new Page<>(page.getCurrent(),page.getPageSize()), alertRuleQueryWrapper);
+    }
+
+    @Transactional
+    @Override
+    public boolean removeByGroupId(Long groupId) {
+        List<Long> ruleIds = lambdaQuery().select(AlertRule::getId)
+                .eq(AlertRule::getGroupId, groupId).list().stream().map(AlertRule::getId).toList();
+        alertRuleChannelMapper.deleteByRuleIds(ruleIds);
+        return true;
     }
 }

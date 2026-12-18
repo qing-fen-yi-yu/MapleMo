@@ -1,5 +1,7 @@
 package com.guilu.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.guilu.domain.dto.AlertNotificationQueryDto;
 import com.guilu.domain.po.AlertNotification;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IAlertNotificationService extends IService<AlertNotification> {
 
+    Page<AlertNotification> pageQuery(AlertNotificationQueryDto alertNotificationQueryDto);
 }

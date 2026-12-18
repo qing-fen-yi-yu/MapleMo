@@ -1,7 +1,7 @@
 package com.guilu.mapper;
 
-import com.guilu.domain.po.AlertEvent;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.guilu.domain.po.AlertEvent;
 
 /**
  * <p>

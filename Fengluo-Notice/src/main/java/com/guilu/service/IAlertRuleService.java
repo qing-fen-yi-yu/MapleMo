@@ -17,4 +17,6 @@ import com.guilu.enums.AlertSeverityType;
 public interface IAlertRuleService extends IService<AlertRule> {
 
     Page<AlertRule> pageQuery(AlertRulePageQueryDto alertRulePageQueryDto);
+
+    boolean removeByGroupId(Long id);
 }

@@ -1,7 +1,9 @@
 package com.guilu.service;
 
-import com.guilu.domain.po.AlertEvent;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.guilu.domain.dto.AlertEventQueryDto;
+import com.guilu.domain.po.AlertEvent;
 
 /**
  * <p>
@@ -13,4 +15,5 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface IAlertEventService extends IService<AlertEvent> {
 
+    Page<AlertEvent> pageQueryEvent(AlertEventQueryDto alertEventQueryDto);
 }
