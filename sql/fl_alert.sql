@@ -11,7 +11,7 @@
  Target Server Version : 80411
  File Encoding         : 65001
 
- Date: 06/12/2026 23:22:55
+ Date: 19/12/2026 00:05:59
 */
 
 SET NAMES utf8mb4;
@@ -24,8 +24,9 @@ DROP TABLE IF EXISTS `alert_channel`;
 CREATE TABLE `alert_channel`  (
   `id` bigint(0) UNSIGNED NOT NULL COMMENT '主键ID',
   `channel_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '告警渠道名称',
-  `channel_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '告警渠道类型：飞书、钉钉、企业微信、邮件',
+  `channel_type` tinyint(0) NOT NULL DEFAULT 0 COMMENT '告警渠道类型(默认为邮件)',
   `config_json` json NOT NULL COMMENT '渠道配置参数',
+  `timeout` int(0) NOT NULL DEFAULT 5 COMMENT '消息推送时间(秒)',
   `enabled` tinyint(0) UNSIGNED NOT NULL DEFAULT 1 COMMENT '是否启用：0否，1是',
   `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '告警渠道说明',
   `created_by` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '创建人用户ID',
@@ -40,15 +41,12 @@ CREATE TABLE `alert_channel`  (
 -- ----------------------------
 -- Records of alert_channel
 -- ----------------------------
-
 -- ----------------------------
 -- Table structure for alert_event
 -- ----------------------------
 DROP TABLE IF EXISTS `alert_event`;
 CREATE TABLE `alert_event`  (
   `id` bigint(0) UNSIGNED NOT NULL COMMENT '主键ID',
-  `event_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '告警事件业务ID，全局唯一',
-  `fingerprint` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '告警指纹，用于去重',
   `rule_id` bigint(0) UNSIGNED NOT NULL COMMENT '告警规则ID',
   `service_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '产生告警的服务名称',
   `instance_id` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '产生告警的服务实例ID',
@@ -56,21 +54,15 @@ CREATE TABLE `alert_event`  (
   `labels_json` json NULL COMMENT '指标标签及维度信息',
   `value` double NULL DEFAULT NULL COMMENT '告警发生时的实际指标值',
   `threshold` double NULL DEFAULT NULL COMMENT '告警规则阈值',
-  `severity` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '告警级别：info/warn/err',
-  `source` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PROMETHEUS' COMMENT '告警来源',
+  `severity` tinyint(0) UNSIGNED NOT NULL COMMENT '告警级别：info/warn/err',
   `status` tinyint(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '告警状态：0告警中，1已恢复，2已确认，3已关闭',
-  `fired_at` datetime(3) NOT NULL COMMENT '告警首次触发时间',
+  `fired_at` datetime(0) NOT NULL COMMENT '告警首次触发时间',
   `resolved_at` datetime(3) NULL DEFAULT NULL COMMENT '告警恢复时间',
   `duration_ms` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '告警持续时长，单位毫秒',
-  `last_seen_at` datetime(3) NULL DEFAULT NULL COMMENT '最近一次检测到该告警的时间',
   `count` int(0) UNSIGNED NOT NULL DEFAULT 1 COMMENT '告警累计出现次数',
   `trace_id` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '关联的链路ID',
-  `description` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '告警事件描述',
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '记录创建时间',
-  `updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '记录最后更新时间',
   PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_alert_event_id`(`event_id`) USING BTREE,
-  UNIQUE INDEX `uk_alert_event_fingerprint`(`fingerprint`) USING BTREE,
   INDEX `idx_alert_event_rule`(`rule_id`) USING BTREE,
   INDEX `idx_alert_event_service_instance`(`service_name`, `instance_id`) USING BTREE,
   INDEX `idx_alert_event_status_fired`(`status`, `fired_at`) USING BTREE,
@@ -102,7 +94,7 @@ CREATE TABLE `alert_group`  (
 -- ----------------------------
 -- Records of alert_group
 -- ----------------------------
-INSERT INTO `alert_group` VALUES (200000000000000001, '默认告警组', '系统默认告警规则组', 1, NULL, NULL, '2026-09-25 11:15:59.255', '2026-09-25 11:15:59.255', 0);
+INSERT INTO `alert_group` VALUES (0, '默认告警组', '系统默认告警规则组', 1, 1, 1, '2026-09-25 11:15:59.255', '2026-12-17 17:38:16.926', 0);
 
 -- ----------------------------
 -- Table structure for alert_notification
@@ -112,7 +104,7 @@ CREATE TABLE `alert_notification`  (
   `id` bigint(0) UNSIGNED NOT NULL COMMENT '主键ID',
   `event_id` bigint(0) UNSIGNED NOT NULL COMMENT '告警事件ID',
   `channel_id` bigint(0) UNSIGNED NOT NULL COMMENT '告警渠道ID',
-  `channel_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '本次通知使用的渠道类型',
+  `channel_type` tinyint(0) UNSIGNED NOT NULL COMMENT '本次通知使用的渠道类型',
   `receiver` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '通知接收目标',
   `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知标题',
   `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '通知正文内容',
@@ -144,8 +136,8 @@ CREATE TABLE `alert_rule`  (
   `metric_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '监控指标类型',
   `expression` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '告警条件表达式',
   `duration_seconds` int(0) NOT NULL DEFAULT 0 COMMENT '条件持续满足多少秒后触发告警',
-  `severity` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'warn' COMMENT '告警级别：info/warn/err',
-  `group_id` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '所属告警分组ID',
+  `severity` tinyint(0) NOT NULL DEFAULT 1 COMMENT '告警级别：0-info/1-warn/2-err',
+  `group_id` bigint(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '所属告警分组ID',
   `enabled` tinyint(0) UNSIGNED NOT NULL DEFAULT 1 COMMENT '是否启用该告警规则：0否，1是',
   `mute_enabled` tinyint(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否启用静默时间：0否，1是',
   `mute_start` time(0) NULL DEFAULT NULL COMMENT '每日静默开始时间',
@@ -174,13 +166,12 @@ CREATE TABLE `alert_rule`  (
 DROP TABLE IF EXISTS `alert_rule_channel`;
 CREATE TABLE `alert_rule_channel`  (
   `id` bigint(0) UNSIGNED NOT NULL COMMENT '主键ID',
-  `rule_id` bigint(0) UNSIGNED NOT NULL COMMENT '告警规则ID',
+  `rule_id` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '告警规则ID',
   `channel_id` bigint(0) UNSIGNED NOT NULL COMMENT '告警渠道ID',
   `enabled` tinyint(0) UNSIGNED NOT NULL DEFAULT 1 COMMENT '是否启用：0否，1是',
   `sort` int(0) NOT NULL DEFAULT 0 COMMENT '通知优先级',
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
   PRIMARY KEY (`id`) USING BTREE,
-  UNIQUE INDEX `uk_alert_rule_channel`(`rule_id`, `channel_id`) USING BTREE,
   INDEX `idx_alert_rule_channel_channel`(`channel_id`) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '规则-渠道配置表' ROW_FORMAT = Dynamic;
 

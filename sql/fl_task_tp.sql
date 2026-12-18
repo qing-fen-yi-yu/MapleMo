@@ -11,7 +11,7 @@
  Target Server Version : 80411
  File Encoding         : 65001
 
- Date: 08/12/2026 22:16:20
+ Date: 19/12/2026 00:06:16
 */
 
 SET NAMES utf8mb4;
@@ -100,7 +100,7 @@ CREATE TABLE `task_group`  (
   `group_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '任务组名称',
   `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '任务组描述',
   `status` tinyint(0) UNSIGNED NOT NULL DEFAULT 1 COMMENT '任务组状态：0禁用，1启用',
-  `execution_mode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'SEQUENTIAL' COMMENT '执行模式：SEQUENTIAL串行，PARALLEL并行',
+  `execution_mode` tinyint(0) NOT NULL DEFAULT 0 COMMENT '执行模式：0串行，1并行',
   `created_by` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '创建人ID',
   `updated_by` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '更新人ID',
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
@@ -113,7 +113,6 @@ CREATE TABLE `task_group`  (
 -- ----------------------------
 -- Records of task_group
 -- ----------------------------
-INSERT INTO `task_group` VALUES (300000000000000001, '默认任务组', '系统默认任务组', 1, 'SEQUENTIAL', NULL, NULL, '2026-09-25 11:15:59.262', '2026-09-25 11:15:59.262', 0);
 
 -- ----------------------------
 -- Table structure for task_group_relation
@@ -124,8 +123,7 @@ CREATE TABLE `task_group_relation`  (
   `group_id` bigint(0) UNSIGNED NOT NULL COMMENT '任务组ID',
   `task_id` bigint(0) UNSIGNED NOT NULL COMMENT '任务ID',
   `sort` int(0) NOT NULL DEFAULT 0 COMMENT '组内执行顺序',
-  `dependency_task_id` bigint(0) UNSIGNED NULL DEFAULT NULL COMMENT '前置依赖任务ID，为空表示无依赖',
-  `continue_on_failure` tinyint(0) UNSIGNED NOT NULL DEFAULT 0 COMMENT '失败后是否继续：0否，1是',
+  `dependency_task_id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '前置依赖任务ID，存在多个前置任务则使用,分割',
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `uk_task_group_relation`(`group_id`, `task_id`) USING BTREE,
