@@ -1,15 +1,19 @@
 package com.guilu.config;
 
+import org.apache.http.HttpHost;
+import org.apache.http.auth.AuthScope;
+import org.apache.http.auth.UsernamePasswordCredentials;
+import org.apache.http.impl.client.BasicCredentialsProvider;
+import org.elasticsearch.client.RestClient;
+import org.elasticsearch.client.RestClientBuilder;
+import org.elasticsearch.client.RestHighLevelClient;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.elasticsearch.client.ClientConfiguration;
-import org.springframework.data.elasticsearch.client.elc.ElasticsearchConfiguration;
-import org.springframework.data.elasticsearch.repository.config.EnableElasticsearchRepositories;
 import org.springframework.util.StringUtils;
 
 @Configuration
-@EnableElasticsearchRepositories
-public class ElasticsearchConfig extends ElasticsearchConfiguration {
+public class ElasticsearchConfig {
 
     @Value("${spring.elasticsearch.uris}")
     private String elasticsearchUris;
@@ -20,19 +24,37 @@ public class ElasticsearchConfig extends ElasticsearchConfiguration {
     @Value("${spring.elasticsearch.password:}")
     private String password;
 
-    @Override
-    public ClientConfiguration clientConfiguration() {
-        ClientConfiguration.MaybeSecureClientConfigurationBuilder builder =
-                ClientConfiguration.builder()
-                        .connectedTo(elasticsearchUris);
+    @Bean(destroyMethod = "close")
+    public RestHighLevelClient restHighLevelClient() {
+        RestClientBuilder builder = RestClient.builder(buildHosts(elasticsearchUris));
 
         if (StringUtils.hasText(username) && StringUtils.hasText(password)) {
-            builder.withBasicAuth(username, password);
+            final BasicCredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+            credentialsProvider.setCredentials(
+                    AuthScope.ANY,
+                    new UsernamePasswordCredentials(username, password)
+            );
+            builder.setHttpClientConfigCallback(httpClientBuilder ->
+                    httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider));
         }
 
-        return builder
-                .withConnectTimeout(5000)
-                .withSocketTimeout(60000)
-                .build();
+        builder.setRequestConfigCallback(requestConfigBuilder ->
+                requestConfigBuilder
+                        .setConnectTimeout(5000)
+                        .setSocketTimeout(60000));
+
+        return new RestHighLevelClient(builder);
+    }
+    private HttpHost[] buildHosts(String uris) {
+        String[] parts = uris.split(",");
+        HttpHost[] hosts = new HttpHost[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            String u = parts[i].trim();
+            if (!u.startsWith("http://") && !u.startsWith("https://")) {
+                u = "http://" + u;
+            }
+            hosts[i] = HttpHost.create(u);
+        }
+        return hosts;
     }
 }

@@ -9,16 +9,10 @@ spring:
     uris: ${server.sql-ip}:${server.port.es}  # Elasticsearch 地址
     connection-timeout: 5000ms
     socket-timeout: 60000ms
-  data:
-    elasticsearch:
-      repositories:
-        enabled: true
+#  data:
+#    elasticsearch:
+#      repositories:
+#        enabled: true
 logging:
   level:
     org.springframework.data.elasticsearch.client.WIRE: trace  # 查看请求日志
-# 自定义配置
-elasticsearch:
-  index:
-    product: products
-    user: users
-  enable-ssl: false  # 是否启用SSL
