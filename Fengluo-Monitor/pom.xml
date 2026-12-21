@@ -10,7 +10,10 @@
     </parent>
 
     <artifactId>Fengluo-Monitor</artifactId>
-
+    <modules>
+        <module>Fengluo-Monitor-SDK</module>
+        <module>Fengluo-Monitor-Service</module>
+    </modules>
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>

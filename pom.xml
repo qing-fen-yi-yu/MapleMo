@@ -17,8 +17,6 @@
         <module>Fengluo-Monitor</module>
         <module>Geteway</module>
         <module>Fengluo-Api</module>
-        <module>Fengluo-Monitor/Fengluo-Monitor-SDK</module>
-        <module>Fengluo-Monitor/Fengluo-Monitor-Service</module>
         <module>Fengluo-Auth</module>
         <module>Fengluo-User</module>
         <module>Fengluo-Notice</module>
