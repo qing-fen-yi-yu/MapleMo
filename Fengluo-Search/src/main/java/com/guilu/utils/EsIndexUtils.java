@@ -9,6 +9,7 @@ import org.elasticsearch.action.support.master.AcknowledgedResponse;
 import org.elasticsearch.client.RequestOptions;
 import org.elasticsearch.client.RestHighLevelClient;
 import org.elasticsearch.client.indices.CreateIndexRequest;
+import org.elasticsearch.client.indices.CreateIndexResponse;
 import org.elasticsearch.client.indices.GetIndexRequest;
 import org.elasticsearch.client.indices.GetIndexResponse;
 import org.elasticsearch.common.xcontent.XContentType;
@@ -89,5 +90,24 @@ public class EsIndexUtils {
     }
     public static AcknowledgedResponse deleteIndexResponse(RestHighLevelClient client,String... indexName) throws IOException {
         return  client.indices().delete(deleteIndexRequest(indexName), RequestOptions.DEFAULT);
+    }
+    public static CreateIndexResponse createIndexResponse(RestHighLevelClient client,CreateIndexRequest createIndexRequest) throws IOException {
+        return  client.indices().create(createIndexRequest, RequestOptions.DEFAULT);
+    }
+
+    public static GetIndexResponse getIndexResponse(RestHighLevelClient client, GetIndexRequest indexRequest,RequestOptions requestOptions) throws IOException {
+        return client.indices().get(indexRequest, requestOptions);
+    }
+    public static AcknowledgedResponse deleteIndexResponse(RestHighLevelClient client,DeleteIndexRequest deleteIndexRequest,RequestOptions requestOptions) throws IOException {
+        return  client.indices().delete(deleteIndexRequest, requestOptions);
+    }
+    public static GetIndexResponse getIndexResponse(RestHighLevelClient client,RequestOptions requestOptions, String... indexName) throws IOException {
+        return client.indices().get(getIndexRequest(indexName), requestOptions);
+    }
+    public static AcknowledgedResponse deleteIndexResponse(RestHighLevelClient client,RequestOptions requestOptions,String... indexName) throws IOException {
+        return  client.indices().delete(deleteIndexRequest(indexName), requestOptions);
+    }
+    public static CreateIndexResponse createIndexResponse(RestHighLevelClient client,CreateIndexRequest createIndexRequest,RequestOptions requestOptions) throws IOException {
+        return   client.indices().create(createIndexRequest,requestOptions);
     }
 }

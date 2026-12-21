@@ -6,7 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 @Builder
@@ -22,9 +21,7 @@ public class IndexProperties {
     public static List<IndexMapping> builderMappings(List<IndexMapping> mapping){
         return  new ArrayList<>(CollUtils.newArrayList(mapping));
     }
-    public static List<IndexMapping> buildMappings(IndexMapping indexMapping,IndexMapping... mappings){
-        ArrayList<IndexMapping> list = mappings.length == 0 ? new ArrayList<>() : CollUtils.newArrayList(mappings);
-        list.add(indexMapping);
-        return list;
+    public static List<IndexMapping> buildMappings(IndexMapping... mappings){
+        return mappings.length == 0 ? new ArrayList<>() : CollUtils.newArrayList(mappings);
     }
 }

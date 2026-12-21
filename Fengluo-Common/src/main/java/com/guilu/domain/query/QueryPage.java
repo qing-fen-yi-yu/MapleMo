@@ -18,12 +18,6 @@ public class QueryPage{
     @FieldQuery(exits = false)
     private int pageSize = 10;
 
-    /// todo字段排序未实现
-    /**
-     * 排序字段
-     */
-    @FieldQuery(exits = false)
-    private String sortField;
     /**
      * 排序--默认升序排序
      */
