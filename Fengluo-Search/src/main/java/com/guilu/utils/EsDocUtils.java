@@ -1,6 +1,5 @@
 package com.guilu.utils;
 
-import cn.hutool.json.JSONObject;
 import com.guilu.exception.BusinessException.BadDataException;
 import org.elasticsearch.action.DocWriteRequest;
 import org.elasticsearch.action.bulk.BulkRequest;
@@ -21,10 +20,9 @@ import org.elasticsearch.index.query.QueryBuilder;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.util.Collection;
+
+import static com.guilu.utils.EsReflectionUtils.getParamJsonStr;
 
 public class EsDocUtils {
     /**
@@ -137,6 +135,9 @@ public class EsDocUtils {
         }
         return searchRequest(index,searchSourceBuilder);
     }
+    public static SearchRequest searchRequest(String index, Collection<QueryBuilder> queryBuilders){
+        return searchRequest(index,queryBuilders.toArray(new QueryBuilder[0]));
+    }
 
     /**
      * 聚合操作
@@ -154,15 +155,24 @@ public class EsDocUtils {
         }
         return bulkRequest;
     }
+    public static BulkRequest bulkRequest(String index, Collection<DocWriteRequest<?>> docWriteRequests){
+        return bulkRequest(index,docWriteRequests.toArray(new DocWriteRequest[0]));
+    }
     //聚合导入文档
     public static BulkRequest bulkInsertRequest(String index,IndexRequest... indexRequests){
         return bulkRequest(index,indexRequests);
+    }
+    public static BulkRequest bulkInsertRequest(String index,Collection<IndexRequest> indexRequests){
+        return bulkRequest(index,indexRequests.toArray(new IndexRequest[0]));
     }
     //聚合删除文档
     public static BulkRequest bulkDeleteRequest(String index,DeleteRequest... deleteRequests){
         return bulkRequest(index,deleteRequests);
     }
-    public static BulkRequest bulkDeleteRequest(String index,String... deleteIds){
+    public  static BulkRequest bulkDeleteRequest(String index,Collection<DeleteRequest> deleteRequests){
+        return bulkRequest(index,deleteRequests.toArray(new DeleteRequest[0]));
+    }
+    public static BulkRequest bulkDeleteIds(String index,String... deleteIds){
         if(index == null || index.isBlank()){
             throw new BadDataException("索引值禁止为空");
         }
@@ -172,9 +182,15 @@ public class EsDocUtils {
         }
         return bulkRequest;
     }
+    public static BulkRequest bulkDeleteIds(String index,Collection<String> deleteIds){
+        return bulkDeleteIds(index,deleteIds.toArray(new String[0]));
+    }
     //聚合更新文档
     public static BulkRequest bulkUpdateRequest(String index,UpdateRequest... updateRequests){
         return bulkRequest(index,updateRequests);
+    }
+    public static BulkRequest bulkUpdateRequest(String index,Collection<UpdateRequest> updateRequests){
+        return bulkRequest(index,updateRequests.toArray(new UpdateRequest[0]));
     }
     /**
      * 请求
@@ -193,6 +209,9 @@ public class EsDocUtils {
     }
     public static SearchResponse searchResponse(RestHighLevelClient client, String index,QueryBuilder... queryBuilders) throws IOException {
         return client.search(searchRequest(index,queryBuilders),RequestOptions.DEFAULT);
+    }
+    public static SearchResponse searchResponse(RestHighLevelClient client, String index,Collection<QueryBuilder> queryBuilders) throws IOException {
+        return searchResponse(client,index,queryBuilders.toArray(new QueryBuilder[0]));
     }
     public static BulkResponse bulkResponse(RestHighLevelClient client, BulkRequest bulkRequest) throws IOException {
         return client.bulk(bulkRequest,RequestOptions.DEFAULT);
@@ -213,45 +232,10 @@ public class EsDocUtils {
     public static SearchResponse searchResponse(RestHighLevelClient client, String index,RequestOptions requestOptions,QueryBuilder... queryBuilders) throws IOException {
         return client.search(searchRequest(index,queryBuilders),requestOptions);
     }
+    public static SearchResponse searchResponse(RestHighLevelClient client, String index,RequestOptions requestOptions,Collection<QueryBuilder> queryBuilders) throws IOException {
+        return searchResponse(client,index,requestOptions,queryBuilders.toArray(new QueryBuilder[0]));
+    }
     public static BulkResponse bulkResponse(RestHighLevelClient client, BulkRequest bulkRequest,RequestOptions requestOptions) throws IOException {
         return client.bulk(bulkRequest,requestOptions);
-    }
-
-
-    /**
-     * 获取类上的所有字段
-     */
-    private static List<Field> getTheClassField(Class<?> clazz){
-        ArrayList<Field> fields = new ArrayList<>();
-        while(clazz != null && clazz != Object.class){
-            Field[] declaredFields = clazz.getDeclaredFields();
-            fields.addAll(Arrays.asList(declaredFields));
-            clazz = clazz.getSuperclass();
-        }
-        return fields;
-    }
-    /**
-     * 根据传入的类转换为对应的json请求字段
-     */
-    public static JSONObject getParamJson(Object param){
-        Class<?> paramClass = param.getClass();
-        List<Field> declaredFields = getTheClassField(paramClass);
-        JSONObject jsonObject = JsonUtils.createObj();
-        for (Field field : declaredFields) {
-            field.setAccessible(true);
-            try {
-                String name = field.getName();
-                Object value = field.get(name);
-                if(value != null){
-                    jsonObject.set(name,value);
-                }
-            } catch (IllegalAccessException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        return jsonObject;
-    }
-    public static String getParamJsonStr(Object param){
-        return getParamJson(param).toJSONString(0);
     }
 }
