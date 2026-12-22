@@ -1,4 +1,4 @@
-package com.guilu.annotations;
+package com.guilu.annotations.esAnno;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

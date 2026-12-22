@@ -16,13 +16,24 @@ public enum EsDataType {
     BOOLEAN("boolean"),
     //地理类型
     GEOPOINT("geo_point"),GEOSHAPE("geo_shape"),
-    //数组
-    ARRAY("array"),
     //json对象类型，nested存放的json对象保存子字段关系，flattened将整个json对象作为单个字段值
-    OBJECT("object"),NESTED("nested"),FLATTEND("flattened");
+    OBJECT("object"),NESTED("nested"),FLATTENED("flattened");
 
     private final String type;
     EsDataType(String type){
         this.type = type;
+    }
+
+    public static EsDataType ofToDataType(String type) {
+        if (type == null || type.isBlank()) {
+            return null;
+        }
+        String normalized = type.trim().toLowerCase();
+        for (EsDataType value : EsDataType.values()) {
+            if (value.type.equals(normalized)) {
+                return value;
+            }
+        }
+        return null;
     }
 }

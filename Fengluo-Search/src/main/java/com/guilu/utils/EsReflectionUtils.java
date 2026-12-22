@@ -1,20 +1,17 @@
 package com.guilu.utils;
 
 import cn.hutool.json.JSONObject;
-import com.guilu.annotations.EsField;
-import com.guilu.annotations.EsIndex;
-import com.guilu.domain.IndexMapping;
-import com.guilu.domain.IndexProperties;
+import com.guilu.annotations.esAnno.EsField;
+import com.guilu.annotations.esAnno.EsIndex;
+import com.guilu.domain.dto.Es.IndexMapping;
+import com.guilu.domain.dto.Es.IndexProperties;
 import com.guilu.enums.EsDataType;
 import com.guilu.exception.BusinessException.BadDataException;
 import org.apache.logging.log4j.util.StringBuilders;
 
 import java.lang.reflect.Field;
 import java.time.*;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 // Es索引与字段反射工具类
 public class EsReflectionUtils {
@@ -98,9 +95,17 @@ public class EsReflectionUtils {
     public static String getIndexPropertiesJson(IndexProperties indexProperties){
         return getIndexPropertiesJsonObject(indexProperties).toJSONString(0);
     }
+    public static String getIndexPropertiesJson(Collection<IndexMapping> indexMappings){
+        return getIndexPropertiesJsonObject(indexMappings).toJSONString(0);
+    }
     public static JSONObject getIndexPropertiesJsonObject(IndexProperties indexProperties){
         JSONObject jsonProperties =  JsonUtils.createObj();
-        indexProperties.getMapping().forEach(mapping -> {
+        return JsonUtils.createObj()
+                .set("properties", getIndexPropertiesJsonObject(indexProperties.getMapping()));
+    }
+    public static JSONObject getIndexPropertiesJsonObject(Collection<IndexMapping> indexMappings){
+        JSONObject jsonProperties =  JsonUtils.createObj();
+        indexMappings.forEach(mapping -> {
             String field = mapping.getField();
             EsDataType type = mapping.getType();
             if(field == null || type == null || field.isBlank() || type.getType().isBlank()){
@@ -153,9 +158,6 @@ public class EsReflectionUtils {
      * 基础类型解析
      */
     private static EsDataType getType(Class<?> clazz){
-        if(clazz.isArray()){
-            return EsDataType.ARRAY;
-        }
         if(clazz.equals(Boolean.class) || clazz.equals(boolean.class)){
             return EsDataType.BOOLEAN;
         }

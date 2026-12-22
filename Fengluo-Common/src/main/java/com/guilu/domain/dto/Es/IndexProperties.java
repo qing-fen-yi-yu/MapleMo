@@ -1,8 +1,9 @@
-package com.guilu.domain;
+package com.guilu.domain.dto.Es;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+
 import java.util.List;
 
 @Builder

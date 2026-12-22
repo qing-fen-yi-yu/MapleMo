@@ -1,4 +1,4 @@
-package com.guilu.annotations;
+package com.guilu.annotations.esAnno;
 
 import com.guilu.enums.EsDataType;
 

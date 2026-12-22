@@ -1,4 +1,4 @@
-package com.guilu.domain;
+package com.guilu.domain.dto.Es;
 
 import com.guilu.enums.EsDataType;
 import com.guilu.utils.CollUtils;
