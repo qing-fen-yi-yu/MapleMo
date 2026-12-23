@@ -8,7 +8,7 @@
         <artifactId>FengLuo</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-
+    <packaging>pom</packaging>
     <artifactId>Fengluo-Monitor</artifactId>
     <modules>
         <module>Fengluo-Monitor-SDK</module>
