@@ -7,6 +7,7 @@ import org.elasticsearch.action.bulk.BulkResponse;
 import org.elasticsearch.action.delete.DeleteRequest;
 import org.elasticsearch.action.delete.DeleteResponse;
 import org.elasticsearch.action.get.GetRequest;
+import org.elasticsearch.action.get.GetResponse;
 import org.elasticsearch.action.index.IndexRequest;
 import org.elasticsearch.action.index.IndexResponse;
 import org.elasticsearch.action.search.SearchRequest;
@@ -74,7 +75,7 @@ public class EsDocUtils {
      * 更新文档Request
      */
     public static UpdateRequest updateDocRequest(String index,String id){
-        if(index == null || index.isBlank()){
+        if(index == null || index.isBlank() || id == null || id.isBlank()){
             throw new BadDataException("索引库名或文档Id为空");
         }
         return new UpdateRequest(index,id);
@@ -237,5 +238,18 @@ public class EsDocUtils {
     }
     public static BulkResponse bulkResponse(RestHighLevelClient client, BulkRequest bulkRequest,RequestOptions requestOptions) throws IOException {
         return client.bulk(bulkRequest,requestOptions);
+    }
+
+    public static GetResponse getDocResponse(RestHighLevelClient esClient, GetRequest docRequest) throws IOException {
+        return esClient.get(docRequest,RequestOptions.DEFAULT);
+    }
+    public static GetResponse getResponse(RestHighLevelClient esClient, String index,String id) throws IOException {
+        return esClient.get(getDocRequest(index,id),RequestOptions.DEFAULT);
+    }
+    public static GetResponse getResponse(RestHighLevelClient esClient, String index,String id,RequestOptions requestOptions) throws IOException {
+        return esClient.get(getDocRequest(index,id),requestOptions);
+    }
+    public static GetResponse getDocResponse(RestHighLevelClient esClient,GetRequest getRequest,RequestOptions requestOptions) throws IOException {
+        return esClient.get(getRequest,requestOptions);
     }
 }
