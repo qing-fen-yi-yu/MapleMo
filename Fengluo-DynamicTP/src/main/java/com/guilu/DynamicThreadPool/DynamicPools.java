@@ -1,6 +1,8 @@
 package com.guilu.DynamicThreadPool;
 
 import com.guilu.domain.po.ThreadPool.CommonThreadPoolConfig;
+import com.guilu.enums.BlockingQueueType;
+import com.guilu.enums.RejectHandlerType;
 import com.guilu.enums.ThreadFactoryType;
 import com.guilu.exception.BusinessException.BadDataException;
 import org.springframework.util.StringUtils;
@@ -16,8 +18,8 @@ public class DynamicPools {
     private static final int  IO_QUEUE_CAPACITY       = 2048;
 
     private static final String THREAD_FACTORY_NAME   = "DYNAMIC";
-    private static final String REJECT_POLICY_NAME    = "CALLER_RUNS";
-    private static final String QUEUE_TYPE_NAME       = "CAPACITY_BLOCKING_QUEUE";
+    private static final String REJECT_POLICY_NAME    = RejectHandlerType.DYNAMIC.name();
+    private static final String QUEUE_TYPE_NAME       = BlockingQueueType.CAPACITYBLOCKINGQUEUE.getQueueName();
 
 
     /** IO 密集型*/

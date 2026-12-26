@@ -84,7 +84,7 @@ public final class MfTaskUtils {
                     .withSchedule(simpleScheduleBuilder)
                     .build();
         }
-        CronScheduleBuilder cronScheduleBuilder = CronScheduleBuilder.cronSchedule(config[0]);
+        CronScheduleBuilder cronScheduleBuilder = CronScheduleBuilder.cronSchedule(validToResetCron(config[0]));
         return TriggerBuilder.newTrigger()
                 .withIdentity(triggerName, jobKey.getGroup())
                 .startNow()
@@ -105,5 +105,14 @@ public final class MfTaskUtils {
             }
         }
         throw new BadDataException("并发策略不存在");
+    }
+    private static String validToResetCron(String cron){
+        String[] parts = cron.trim().split("\\s+");
+        if (parts.length == 5) {
+            String dow = "*".equals(parts[4]) ? "?" : parts[4];
+            return "0 " + parts[0] + " " + parts[1] + " " + parts[2]
+                    + " " + parts[3] + " " + dow;
+        }
+        return cron;
     }
 }
