@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("es/doc")
@@ -44,15 +45,15 @@ public class EsDocController {
         return Result.success();
     }
     @PostMapping("/search/compound/bool")
-    public Result<List<String>> boolSearch(@RequestBody EsSearchDto boolSearchQuery){
+    public Result<Map<String, String>> boolSearch(@RequestBody EsSearchDto boolSearchQuery){
         return Result.success(esDocService.searchBool(boolSearchQuery));
     }
     @PostMapping("/search/compound/score")
-    public Result<List<String>> scoreSearch(@RequestBody EsSearchDto scoreSearchQuery){
+    public Result<Map<String, String>> scoreSearch(@RequestBody EsSearchDto scoreSearchQuery){
         return Result.success(esDocService.searchScore(scoreSearchQuery));
     }
     @PostMapping("/search/simple")
-    public Result<List<String>> simpleSearch(@RequestBody EsSearchDto searchQuery){
+    public Result<Map<String, String>> simpleSearch(@RequestBody EsSearchDto searchQuery){
         return Result.success(esDocService.searchSimple(searchQuery));
     }
 }

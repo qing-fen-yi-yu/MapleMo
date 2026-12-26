@@ -56,6 +56,8 @@ public abstract class SearchQuery {
             private Collection<String> postTags;
             @JsonProperty("require_field_match")
             private Boolean requireFieldMatch;
+            // 是否替换高亮字段
+            private Boolean replaceHighLight;
         }
     }
 

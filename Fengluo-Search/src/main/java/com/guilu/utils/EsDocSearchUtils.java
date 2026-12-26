@@ -9,6 +9,7 @@ import com.guilu.exception.BusinessException.BadDataException;
 import org.elasticsearch.action.search.SearchResponse;
 import org.elasticsearch.common.lucene.search.function.CombineFunction;
 import org.elasticsearch.common.lucene.search.function.FunctionScoreQuery;
+import org.elasticsearch.common.text.Text;
 import org.elasticsearch.index.query.BoolQueryBuilder;
 import org.elasticsearch.index.query.QueryBuilder;
 import org.elasticsearch.index.query.QueryBuilders;
@@ -16,14 +17,16 @@ import org.elasticsearch.index.query.RangeQueryBuilder;
 import org.elasticsearch.index.query.functionscore.FunctionScoreQueryBuilder;
 import org.elasticsearch.index.query.functionscore.ScoreFunctionBuilder;
 import org.elasticsearch.index.query.functionscore.ScoreFunctionBuilders;
+import org.elasticsearch.search.SearchHit;
+import org.elasticsearch.search.SearchHits;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.fetch.subphase.highlight.HighlightBuilder;
+import org.elasticsearch.search.fetch.subphase.highlight.HighlightField;
 import org.elasticsearch.search.sort.SortOrder;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.Collection;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -80,8 +83,90 @@ public class EsDocSearchUtils {
         }
     }
     /** 对检索结果进行json字符串拼接 */
-    public List<String> searchToString(SearchResponse searchResponse, SearchQuery.ResHandle resHandle){
-        return null;
+    public Map<String, String> searchToString(SearchResponse searchResponse, SearchQuery.ResHandle resHandle) {
+        SearchHits hits = searchResponse.getHits();
+        if (hits == null || hits.getHits() == null) {
+            return CollUtils.emptyMap();
+        }
+        // 搭建高亮索引
+        Map<String, SearchQuery.ResHandle.HighLight> highHandle = new HashMap<>();
+        if (resHandle != null && resHandle.getHighLights() != null) {
+            for (SearchQuery.ResHandle.HighLight highLight : resHandle.getHighLights()) {
+                if (highLight != null && highLight.getField() != null) {
+                    highHandle.put(highLight.getField(), highLight);
+                }
+            }
+        }
+
+        Map<String, String> res = new LinkedHashMap<>(hits.getHits().length);
+        for (SearchHit hit : hits) {
+            String ansJson = hit.getSourceAsString();
+
+            //命中高亮索引
+            Map<String, HighlightField> highlightFields = hit.getHighlightFields();
+            if (!highHandle.isEmpty() && highlightFields != null && !highlightFields.isEmpty()) {
+                Map<String, Object> sourceMap = hit.getSourceAsMap();
+                if (sourceMap == null) {
+                    sourceMap = new LinkedHashMap<>();
+                } else {
+                    sourceMap = new LinkedHashMap<>(sourceMap);
+                }
+
+                for (Map.Entry<String, HighlightField> entry : highlightFields.entrySet()) {
+                    String field = entry.getKey();
+                    HighlightField hf = entry.getValue();
+                    if (hf == null || hf.getFragments() == null || hf.getFragments().length == 0) {
+                        continue;
+                    }
+
+                    SearchQuery.ResHandle.HighLight hl = highHandle.get(field);
+                    boolean replace = hl != null && Boolean.TRUE.equals(hl.getReplaceHighLight());
+                    String highlighted = joinFragments(hf);
+
+                    if (replace) {
+                        // 替换模式：用高亮文本覆盖原字段
+                        putNestedValue(sourceMap, field, highlighted);
+                    } else {
+                        // 非替换模式：原字段保留
+                        putNestedValue(sourceMap, field + "_highlight", highlighted);
+                    }
+                }
+                ansJson = JsonUtils.createObj().set("source",sourceMap).toJSONString(0);
+            }
+            res.put(hit.getId(), ansJson);
+        }
+        return res;
+    }
+    private String joinFragments(HighlightField hf) {
+        StringBuilder sb = new StringBuilder();
+        for (Text fragment : hf.getFragments()) {
+            if (sb.length() > 0) {
+                sb.append(" ... ");
+            }
+            sb.append(fragment.string());
+        }
+        return sb.toString();
+    }
+
+    /** 支持嵌套字段路径 */
+    private void putNestedValue(Map<String, Object> root, String path, Object value) {
+        if (path == null || path.isBlank()) {
+            return;
+        }
+        String[] segments = path.split("\\.");
+        Map<String, Object> current = root;
+        for (int i = 0; i < segments.length - 1; i++) {
+            String seg = segments[i];
+            Object next = current.get(seg);
+            if (!(next instanceof Map)) {
+                Map<String, Object> created = new LinkedHashMap<>();
+                current.put(seg, created);
+                current = created;
+            } else {
+                current = (Map<String, Object>) next;
+            }
+        }
+        current.put(segments[segments.length - 1], value);
     }
 
     /** 将searchQuery设置为对应的QueryBuilder*/

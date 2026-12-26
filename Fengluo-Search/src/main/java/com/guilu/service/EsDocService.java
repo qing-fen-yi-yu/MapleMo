@@ -8,6 +8,7 @@ import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.exception.RequestException.BadRequestException;
 import com.guilu.utils.EsDocSearchUtils;
 import com.guilu.utils.EsDocUtils;
+import com.guilu.utils.JsonUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.elasticsearch.action.bulk.BulkItemResponse;
@@ -29,10 +30,7 @@ import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 import static org.elasticsearch.action.DocWriteResponse.Result;
 
@@ -140,7 +138,7 @@ public class EsDocService {
         }
     }
 
-    public List<String> searchBool(EsSearchDto boolRequest) {
+    public Map<String, String> searchBool(EsSearchDto boolRequest) {
         SearchQuery query = boolRequest.getQuery();
         if (!(query instanceof CompoundBoolSearchQuery)) {
             return searchSimple(boolRequest);
@@ -148,7 +146,7 @@ public class EsDocService {
         return doSearch(boolRequest, esDocSearchUtils.boolQueryBuilder(query));
     }
 
-    public List<String> searchScore(EsSearchDto scoreRequest) {
+    public Map<String, String> searchScore(EsSearchDto scoreRequest) {
         SearchQuery query = scoreRequest.getQuery();
         if (!(query instanceof CompoundScoreSearchQuery)) {
             return searchSimple(scoreRequest);
@@ -156,7 +154,7 @@ public class EsDocService {
         return doSearch(scoreRequest, esDocSearchUtils.scoreQueryBuilder(query));
     }
 
-    public List<String> searchSimple(EsSearchDto esSearchDtoDto) {
+    public Map<String, String> searchSimple(EsSearchDto esSearchDtoDto) {
         SearchQuery query = esSearchDtoDto.getQuery();
         if (query == null) {
             throw new BadRequestException("查询条件不能为空");
@@ -169,7 +167,7 @@ public class EsDocService {
      * 三个搜索方法的公共流程：设置 source → 排序/高亮 → 建请求 → 执行 → 转字符串。
      * 唯一变化点 queryBuilder 由调用方传入。
      */
-    private List<String> doSearch(EsSearchDto dto, QueryBuilder queryBuilder) {
+    private Map<String, String> doSearch(EsSearchDto dto, QueryBuilder queryBuilder) {
         if (queryBuilder == null) {
             throw new BadRequestException("查询条件构建失败");
         }
