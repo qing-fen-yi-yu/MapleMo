@@ -1,6 +1,7 @@
 package com.guilu.controller;
 
 import com.guilu.domain.Result;
+import com.guilu.domain.dto.Es.SearchQueryDto.EsSearchDto;
 import com.guilu.service.EsDocService;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.*;
@@ -32,14 +33,26 @@ public class EsDocController {
         esDocService.updateDoc(index,id,param);
         return Result.success();
     }
-    @PostMapping("delete/{index}/{id}")
+    @DeleteMapping("delete/{index}/{id}")
     public Result<Void> deleteById(@PathVariable String index,@PathVariable String id){
         esDocService.deleteDocId(index,id);
         return Result.success();
     }
-    @PostMapping("/delete/{index}")
+    @DeleteMapping("/delete/{index}")
     public Result<Void> deleteByIds(@PathVariable String index,@RequestBody Collection<String> ids){
         esDocService.deleteDocIds(index,ids);
         return Result.success();
+    }
+    @PostMapping("/search/compound/bool")
+    public Result<List<String>> boolSearch(@RequestBody EsSearchDto boolSearchQuery){
+        return Result.success(esDocService.searchBool(boolSearchQuery));
+    }
+    @PostMapping("/search/compound/score")
+    public Result<List<String>> scoreSearch(@RequestBody EsSearchDto scoreSearchQuery){
+        return Result.success(esDocService.searchScore(scoreSearchQuery));
+    }
+    @PostMapping("/search/simple")
+    public Result<List<String>> simpleSearch(@RequestBody EsSearchDto searchQuery){
+        return Result.success(esDocService.searchSimple(searchQuery));
     }
 }

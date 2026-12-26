@@ -1,7 +1,12 @@
 package com.guilu.service;
 
+import com.guilu.domain.dto.Es.SearchQueryDto.CompoundBoolSearchQuery;
+import com.guilu.domain.dto.Es.SearchQueryDto.CompoundScoreSearchQuery;
+import com.guilu.domain.dto.Es.SearchQueryDto.SearchQuery;
+import com.guilu.domain.dto.Es.SearchQueryDto.EsSearchDto;
 import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.exception.RequestException.BadRequestException;
+import com.guilu.utils.EsDocSearchUtils;
 import com.guilu.utils.EsDocUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -13,12 +18,14 @@ import org.elasticsearch.action.get.GetRequest;
 import org.elasticsearch.action.get.GetResponse;
 import org.elasticsearch.action.index.IndexRequest;
 import org.elasticsearch.action.index.IndexResponse;
+import org.elasticsearch.action.search.SearchRequest;
 import org.elasticsearch.action.search.SearchResponse;
 import org.elasticsearch.action.update.UpdateResponse;
 import org.elasticsearch.client.RestHighLevelClient;
 import org.elasticsearch.index.query.QueryBuilder;
 import org.elasticsearch.index.query.QueryBuilders;
 import org.elasticsearch.search.SearchHit;
+import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -35,6 +42,8 @@ public class EsDocService {
 
     @Resource
     private RestHighLevelClient esClient;
+    @Resource
+    private EsDocSearchUtils esDocSearchUtils;
 
     /**
      * 插入/覆盖文档。
@@ -129,6 +138,55 @@ public class EsDocService {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    public List<String> searchBool(EsSearchDto boolRequest) {
+        SearchQuery query = boolRequest.getQuery();
+        if (!(query instanceof CompoundBoolSearchQuery)) {
+            return searchSimple(boolRequest);
+        }
+        return doSearch(boolRequest, esDocSearchUtils.boolQueryBuilder(query));
+    }
+
+    public List<String> searchScore(EsSearchDto scoreRequest) {
+        SearchQuery query = scoreRequest.getQuery();
+        if (!(query instanceof CompoundScoreSearchQuery)) {
+            return searchSimple(scoreRequest);
+        }
+        return doSearch(scoreRequest, esDocSearchUtils.scoreQueryBuilder(query));
+    }
+
+    public List<String> searchSimple(EsSearchDto esSearchDtoDto) {
+        SearchQuery query = esSearchDtoDto.getQuery();
+        if (query == null) {
+            throw new BadRequestException("查询条件不能为空");
+        }
+        QueryBuilder queryBuilder = esDocSearchUtils.handleQueryBuilders(query, query.getQueryType());
+        return doSearch(esSearchDtoDto, queryBuilder);
+    }
+
+    /**
+     * 三个搜索方法的公共流程：设置 source → 排序/高亮 → 建请求 → 执行 → 转字符串。
+     * 唯一变化点 queryBuilder 由调用方传入。
+     */
+    private List<String> doSearch(EsSearchDto dto, QueryBuilder queryBuilder) {
+        if (queryBuilder == null) {
+            throw new BadRequestException("查询条件构建失败");
+        }
+        SearchSourceBuilder sourceBuilder = SearchSourceBuilder.searchSource().query(queryBuilder);
+        esDocSearchUtils.toSetSearchBuilderRes(dto, sourceBuilder);
+
+        SearchRequest searchRequest = EsDocUtils.searchRequest(validIndex(dto), sourceBuilder);
+        SearchResponse execute = execute(() -> EsDocUtils.searchResponse(esClient, searchRequest));
+        return esDocSearchUtils.searchToString(execute, dto.getResHandle());
+    }
+
+    private String validIndex(EsSearchDto esSearchDto) {
+        String index = esSearchDto.getIndex();
+        if (index == null || index.isBlank()) {
+            throw new BadRequestException("索引库名称为空");
+        }
+        return index;
     }
 
     @FunctionalInterface

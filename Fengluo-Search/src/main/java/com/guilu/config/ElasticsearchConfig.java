@@ -12,6 +12,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.util.StringUtils;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 @Configuration
 public class ElasticsearchConfig {
 
@@ -56,5 +59,9 @@ public class ElasticsearchConfig {
             hosts[i] = HttpHost.create(u);
         }
         return hosts;
+    }
+    @Bean("EsQueryBuilderTP")
+    public ExecutorService queryBuilderPool(){
+        return Executors.newCachedThreadPool();
     }
 }
