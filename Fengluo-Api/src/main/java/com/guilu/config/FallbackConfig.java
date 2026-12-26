@@ -2,6 +2,7 @@ package com.guilu.config;
 
 import com.guilu.client.Auth.fallback.RoleClientFallback;
 import com.guilu.client.Auth.fallback.UserClientFallback;
+import com.guilu.client.Search.fallback.EsClientFallback;
 import com.guilu.client.TpConfig.fallback.TPConfigFallback;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,5 +16,8 @@ public class FallbackConfig {
     }
     public TPConfigFallback tpConfigFallback(){
         return new TPConfigFallback();
+    }
+    public EsClientFallback esClientFallback(){
+        return new EsClientFallback();
     }
 }
