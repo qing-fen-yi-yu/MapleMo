@@ -17,40 +17,41 @@ import java.util.Map;
 public interface EsClient {
     @PostMapping("/es/doc/insert/doc/{index}/{id}")
     Result<Void> insertDoc(@PathVariable String index, @PathVariable String id,@RequestBody Object param);
-    @GetMapping("getdoc/{index}/{id}")
+    @GetMapping("es/doc/getdoc/{index}/{id}")
     Result<String> getDocById(@PathVariable String index,@PathVariable String id);
-    @PostMapping("getdocs/{index}")
+    @PostMapping("es/doc/getdocs/{index}")
     Result<List<String>> getDocsById(@PathVariable String index, @RequestBody Collection<String> ids);
-    @PutMapping("update/{index}/{id}")
+    @PutMapping("es/doc/update/{index}/{id}")
     Result<Void> updateDoc(@PathVariable String index,@PathVariable String id,@RequestBody Object param);
-    @DeleteMapping("delete/{index}/{id}")
+    @DeleteMapping("es/doc/delete/{index}/{id}")
     Result<Void> deleteById(@PathVariable String index,@PathVariable String id);
-    @DeleteMapping("/delete/{index}")
+    @DeleteMapping("es/doc/delete/{index}")
     Result<Void> deleteByIds(@PathVariable String index,@RequestBody Collection<String> ids);
-    @PostMapping("/search/compound/bool")
+    @PostMapping("es/doc/search/compound/bool")
     Result<Map<String, String>> boolSearch(@RequestBody EsSearchDto boolSearchQuery);
-    @PostMapping("/search/compound/score")
+    @PostMapping("es/doc/search/compound/score")
     Result<Map<String, String>> scoreSearch(@RequestBody EsSearchDto scoreSearchQuery);
-    @PostMapping("/search/simple")
+    @PostMapping("es/doc/search/simple")
     Result<Map<String, String>> simpleSearch(@RequestBody EsSearchDto searchQuery);
-    @PostMapping("/create/{index}")
+    // 索引方法
+    @PostMapping("es/index/create/{index}")
     Result<Void> createIndex(@PathVariable String index, @RequestBody String mapping);
-    @PostMapping("create/properties")
+    @PostMapping("es/index/create/properties")
     Result<Void> createIndex(@RequestBody IndexProperties indexProperties);
-    @PostMapping("create/object")
+    @PostMapping("es/index/create/object")
     Result<Void> createIndex(@RequestBody Object param);
-    @GetMapping("exit/{index}")
+    @GetMapping("es/index/exit/{index}")
     Result<Boolean> exitedIndex(@PathVariable String index);
-    @GetMapping("{index}")
+    @GetMapping("es/index/{index}")
     Result<IndexProperties> getIndexInfo(@PathVariable String index);
-    @DeleteMapping("{index}")
+    @DeleteMapping("es/index/{index}")
     Result<Void> deleteIndex(@PathVariable String index);
-    @DeleteMapping("delete/indexs")
+    @DeleteMapping("es/index/delete/indexs")
     Result<Void> deleteIndexs(@RequestBody Collection<String> indexes);
-    @PutMapping("{index}")
+    @PutMapping("es/index/{index}")
     Result<Void> increaseIndex(@PathVariable String index,@RequestBody IndexMapping indexMapping);
-    @PutMapping("increase/{index}")
+    @PutMapping("es/index/increase/{index}")
     Result<Void> increaseIndex(@PathVariable String index,@RequestBody Collection<IndexMapping> indexMapping);
-    @PutMapping("update")
+    @PutMapping("es/index/update")
     Result<Void> updateTheIndex(@RequestBody IndexProperties indexProperties);
 }

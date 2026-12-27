@@ -33,7 +33,7 @@ public class EsReflectionUtils {
                 } else {
                     name = filedName;
                 }
-                Object value = field.get(field.get(field.getName()));
+                Object value = field.get(field.getName());
                 if(value != null){
                     jsonObject.set(name,value);
                 }

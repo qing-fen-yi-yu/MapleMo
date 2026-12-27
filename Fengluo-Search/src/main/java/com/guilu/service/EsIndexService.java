@@ -62,7 +62,7 @@ public class EsIndexService {
     public void deleteIndexs(Collection<String> indexes) {
         try {
             AcknowledgedResponse acknowledgedResponse = EsIndexUtils.deleteIndexResponse(esClient, indexes);
-            if(acknowledgedResponse.isAcknowledged()){
+            if(!acknowledgedResponse.isAcknowledged()){
                 throw new BadRequestException("索引删除失败");
             }
         } catch (IOException e) {
@@ -118,7 +118,7 @@ public class EsIndexService {
                             .type(dataType)
                             .index(isIndex)
                             .build();
-                    if(dataType.equals(EsDataType.KEYWORD)){
+                    if(dataType.equals(EsDataType.TEXT)){
                         build.setAnalyzer((String)fieldDef.get("analyzer"));
                     }
                     indexMappings.add(build);

@@ -57,7 +57,7 @@ public class TaskGroup implements Serializable {
      * 执行模式：SEQUENTIAL串行，PARALLEL并行
      */
     @TableField("execution_mode")
-    private String executionMode;
+    private Integer executionMode;
 
     /**
      * 创建人ID

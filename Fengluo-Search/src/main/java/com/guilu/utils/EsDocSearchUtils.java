@@ -43,7 +43,7 @@ public class EsDocSearchUtils {
         Integer current = searchQuery.getCurrent();
         SearchQuery.ResHandle resHandle = searchQuery.getResHandle();
         if(pageSize != null && pageSize > 0){
-            searchSourceBuilder.from(pageSize);
+            searchSourceBuilder.from((current-1)*pageSize);
         }
         if(current != null && current > 0){
             searchSourceBuilder.size(current);

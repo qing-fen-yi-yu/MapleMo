@@ -6,6 +6,7 @@ import com.guilu.domain.dto.query.TaskGroupQueryDto;
 import com.guilu.domain.po.TaskDefinition;
 import com.guilu.domain.po.TaskGroupRelation;
 import com.guilu.exception.BusinessException.BadDataException;
+import com.guilu.exception.RequestException.BadRequestException;
 import com.guilu.mapper.TaskGroupRelationMapper;
 import com.guilu.service.ITaskDefinitionService;
 import com.guilu.service.ITaskGroupRelationService;
@@ -178,9 +179,27 @@ public class TaskGroupRelationServiceImpl extends ServiceImpl<TaskGroupRelationM
 
         LambdaQueryChainWrapper<TaskGroupRelation> lambdaQuery = lambdaQuery();
         Long relationTaskId = taskGroupQueryDto.getRelationTaskId();
-        Long dependencyTaskId = taskGroupQueryDto.getDependencyTaskId();
-        lambdaQuery.eq(ObjectUtils.isNotEmpty(relationTaskId), TaskGroupRelation::getTaskId, relationTaskId)
-                .eq(ObjectUtils.isNotEmpty(dependencyTaskId), TaskGroupRelation::getDependencyTaskId, dependencyTaskId);
+        String raw = taskGroupQueryDto.getDependencyTaskId();
+        // 前置任务Id解析
+        if (StringUtils.isNotBlank(raw)) {
+            List<String> ids = Arrays.stream(raw.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .distinct()
+                    .toList();
+            if (ids.stream().anyMatch(s -> !s.matches("\\d+"))) {
+                throw new BadRequestException("dependencyTaskId 格式错误");
+            }
+            if (!ids.isEmpty()) {
+                lambdaQuery.and(w -> {
+                    for (int i = 0; i < ids.size(); i++) {
+                        if (i > 0) w.or();
+                        w.apply("FIND_IN_SET({0}, dependency_task_id) > 0", ids.get(i));
+                    }
+                });
+            }
+        }
+        lambdaQuery.eq(ObjectUtils.isNotEmpty(relationTaskId), TaskGroupRelation::getTaskId, relationTaskId);
         //如果groupId为null表明存在多项group
         Long groupId = taskGroupQueryDto.getGroupId();
         if(groupId != null){

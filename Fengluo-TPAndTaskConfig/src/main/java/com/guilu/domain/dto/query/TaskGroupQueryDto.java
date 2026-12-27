@@ -15,5 +15,5 @@ public class TaskGroupQueryDto extends QueryPage {
     private LocalDateTime groupCreateTimeEnd;
     private Long relationId;
     private Long relationTaskId;
-    private Long dependencyTaskId;
+    private String dependencyTaskId;
 }
