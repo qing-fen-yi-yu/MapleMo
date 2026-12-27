@@ -17,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 public class ObservabilityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "monitor.banner",
+    @ConditionalOnProperty(prefix = "init.banner",
             name = "enabled", havingValue = "true", matchIfMissing = true)
     public OBInIt observabilityBanner() {
         return new OBInIt();

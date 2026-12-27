@@ -7,8 +7,6 @@ import com.guilu.domain.dto.Es.IndexProperties;
 import com.guilu.domain.dto.Es.SearchQueryDto.EsSearchDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
-
-import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +15,8 @@ import java.util.Map;
 public interface EsClient {
     @PostMapping("/es/doc/insert/doc/{index}/{id}")
     Result<Void> insertDoc(@PathVariable String index, @PathVariable String id,@RequestBody Object param);
+    @PostMapping("bulk/insert/{index}")
+    Result<Integer> bulkInsertDoc(@PathVariable String index,@RequestBody Collection<?> params);
     @GetMapping("es/doc/getdoc/{index}/{id}")
     Result<String> getDocById(@PathVariable String index,@PathVariable String id);
     @PostMapping("es/doc/getdocs/{index}")

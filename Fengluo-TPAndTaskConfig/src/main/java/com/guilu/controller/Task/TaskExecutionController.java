@@ -68,6 +68,6 @@ public class TaskExecutionController {
                     BeanUtils.copyProperties(record.getTaskExecution(), entity);
                     return entity;
                 }).toList();
-        return taskExecutionService.saveBatch(entities);
+        return taskExecutionService.saveRecord(entities);
     }
 }

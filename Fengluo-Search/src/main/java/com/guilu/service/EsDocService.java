@@ -110,14 +110,6 @@ public class EsDocService {
         return res;
     }
 
-    private <T> T execute(IoSupplier<T> supplier) {
-        try {
-            return supplier.get();
-        } catch (IOException e) {
-            throw new RuntimeException("Elasticsearch 操作失败: " + e.getMessage(), e);
-        }
-    }
-
     public void deleteDocIds(String index, Collection<String> ids) {
         BulkRequest bulkRequest = EsDocUtils.bulkDeleteIds(index, ids);
         try {
@@ -187,8 +179,40 @@ public class EsDocService {
         return index;
     }
 
+    public Integer bulkInsertDoc(String index, Collection<?> params) {
+        IndexRequest[] indexRequests = new IndexRequest[params.size()];
+        int count = 0;
+        for (Object param : params) {
+            indexRequests[count++] = EsDocUtils.insertDocRequest(index, param);
+        }
+        BulkResponse execute = execute(() -> EsDocUtils.bulkResponse(esClient, EsDocUtils.bulkInsertRequest(index, indexRequests)));
+        int failed = 0;
+        if (execute.hasFailures()) {
+            for (BulkItemResponse item : execute.getItems()) {
+                if (item.isFailed()) {
+                    failed++;
+                    log.error("聚合插入操作失败, index:{}, id:{}, type:{}, msg:{}",
+                            item.getIndex(),
+                            item.getId(),
+                            item.getFailure().getType(),
+                            item.getFailureMessage());
+                }
+            }
+            log.error("聚合插入部分失败, total:{}, failed:{}, took:{}ms",
+                    execute.getItems().length, failed, execute.getTook().millis());
+        }
+        return params.size() - failed;
+    }
+
     @FunctionalInterface
     private interface IoSupplier<T> {
         T get() throws IOException;
+    }
+    private <T> T execute(IoSupplier<T> supplier) {
+        try {
+            return supplier.get();
+        } catch (IOException e) {
+            throw new RuntimeException("Elasticsearch 操作失败: " + e.getMessage(), e);
+        }
     }
 }

@@ -50,10 +50,10 @@ public class EsReflectionUtils {
      * 索引与字段映射Json构建器
      */
     public static String getIndexName(Object param){
-        return getIndexName(param.getClass());
+        return getIndexName(param instanceof Class<?>?(Class<?>)param : param.getClass());
     }
     public static String getIndexMapping(Object param){
-        return getIndexMapping(param.getClass());
+        return getIndexMapping(param instanceof Class<?>?(Class<?>)param : param.getClass());
     }
     public static String getIndexName(Class<?> paramClass){
         EsIndex annotation = paramClass.getAnnotation(EsIndex.class);

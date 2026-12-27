@@ -73,8 +73,8 @@ task:
     scheduler:
       default: {thread-count: 5 }
       slow: {thread-count: 2,misfire-threshold-ms: 120000 }
-    scheduled:
-      taskrecord: true
+    log:
+      es: true
 management:
   endpoints:
     web:

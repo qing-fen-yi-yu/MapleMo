@@ -56,4 +56,8 @@ public class EsDocController {
     public Result<Map<String, String>> simpleSearch(@RequestBody EsSearchDto searchQuery){
         return Result.success(esDocService.searchSimple(searchQuery));
     }
+    @PostMapping("bulk/insert/{index}")
+    public Result<Integer> bulkInsertDoc(@PathVariable String index,@RequestBody Collection<?> params){
+        return Result.success(esDocService.bulkInsertDoc(index,params));
+    }
 }

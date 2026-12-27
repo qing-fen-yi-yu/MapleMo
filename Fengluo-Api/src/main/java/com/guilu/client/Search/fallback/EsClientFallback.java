@@ -25,6 +25,11 @@ public class EsClientFallback implements FallbackFactory<EsClient> {
             }
 
             @Override
+            public Result<Integer> bulkInsertDoc(String index, Collection<?> params) {
+                return Result.success(0);
+            }
+
+            @Override
             public Result<String> getDocById(String index, String id) {
                 return Result.error("查询文档失败");
             }

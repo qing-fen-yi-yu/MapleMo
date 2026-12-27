@@ -25,4 +25,6 @@ public interface ITaskExecutionService extends IService<TaskExecution> {
     Page<TaskExecution> pageQueryExecution(TaskExecutionQueryDto queryDto);
 
     Integer suppleByJsonFile(MultipartFile file);
+
+    Boolean saveRecord(List<TaskExecution> entities);
 }

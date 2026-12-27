@@ -19,6 +19,12 @@
   ],
   "properties": [
     {
+      "name": "init.banner.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否开启OB初始化Banner",
+      "defaultValue": true
+    },
+    {
       "name": "monitor.metrics.enabled",
       "type": "java.lang.Boolean",
       "description": "是否启用 Monitor SDK 补充指标自动配置，不影响 Actuator 基础指标。",
@@ -97,10 +103,9 @@
       "defaultValue": false
     },
     {
-      "name": "monitor.banner.enabled",
-      "type": "java.lang.Boolean",
-      "description": "是否开启OB初始化Banner",
-      "defaultValue": true
+      "name": "monitor.metrics.log.source",
+      "type": "com.guilu.enums.LogSourceType",
+      "description": "数据扫描源头，默认Prometheus"
     },
     {
       "name": "web.dispatch.semaphore.size",
@@ -148,6 +153,11 @@
       "type": "java.lang.Integer",
       "description": "日志记录队列容量",
       "defaultValue": 200
+    },{
+      "name": "task.dispatch.log.es",
+      "type": "java.lang.Boolean",
+      "description": "是否开启es日志记录",
+      "defaultValue": false
     }
   ]
 }
