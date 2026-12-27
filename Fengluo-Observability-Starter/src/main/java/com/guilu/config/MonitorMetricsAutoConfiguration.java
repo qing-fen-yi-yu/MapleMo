@@ -2,6 +2,7 @@ package com.guilu.config;
 
 import com.guilu.Manager.reporter.PoolReporter;
 import com.guilu.metrics.PoolReporterSnapshotSource;
+import com.guilu.monitor.sdk.ApplicationMetrics;
 import com.guilu.monitor.sdk.GcMetricsBinder;
 import com.guilu.monitor.sdk.JvmSupplementMetrics;
 import com.guilu.monitor.sdk.spi.ThreadPoolSnapshotSource;
@@ -11,6 +12,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 
 
 /**
@@ -48,5 +50,9 @@ public class MonitorMetricsAutoConfiguration {
             name = "executor-enabled", havingValue = "true", matchIfMissing = true)
     public ThreadPoolSnapshotSource fengluoThreadPoolSnapshotSource(PoolReporter reporter) {
         return new PoolReporterSnapshotSource(reporter);
+    }
+    @Bean
+    public ApplicationMetrics applicationMetrics(Environment environment){
+        return new ApplicationMetrics(environment);
     }
 }
