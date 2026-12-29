@@ -11,7 +11,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-@FeignClient(name = "SearchApplication",fallbackFactory = EsClientFallback.class)
+@FeignClient(name = "SearchApplication",fallbackFactory = EsClientFallback.class,path = "maple")
 public interface EsClient {
     @PostMapping("/es/doc/insert/doc/{index}/{id}")
     Result<Void> insertDoc(@PathVariable String index, @PathVariable String id,@RequestBody Object param);

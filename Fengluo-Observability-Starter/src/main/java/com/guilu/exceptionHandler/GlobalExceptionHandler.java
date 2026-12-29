@@ -7,6 +7,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -17,6 +18,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import static com.guilu.constants.Constant.REQUEST_ID_HEADER;
 
 /**
  * 全局业务异常处理器
@@ -35,7 +38,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(GlobalException.class)
     public ResponseEntity<ProblemDetail> handleGlobal(GlobalException e) {
-        log.error("业务异常",e);
+        log.error("业务异常，请求Id:{}",MDC.get(REQUEST_ID_HEADER),e);
         registryHandler(e);
         HttpStatusCode status = statusOf(e);
         return ResponseEntity.status(status)
@@ -44,7 +47,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleException(Exception e) {
-        log.error("其他异常",e);
+        log.error("其他异常，请求Id:{}",MDC.get(REQUEST_ID_HEADER),e);
         String message = e.getMessage();
         registryHandler(e);
         HttpStatusCode status = statusOf(e);

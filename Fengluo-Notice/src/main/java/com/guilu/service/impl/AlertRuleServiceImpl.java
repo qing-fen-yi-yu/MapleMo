@@ -1,6 +1,7 @@
 package com.guilu.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.guilu.domain.dto.AlertRulePageQueryDto;
 import com.guilu.domain.po.AlertRule;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -45,5 +47,19 @@ public class AlertRuleServiceImpl extends ServiceImpl<AlertRuleMapper, AlertRule
                 .eq(AlertRule::getGroupId, groupId).list().stream().map(AlertRule::getId).toList();
         alertRuleChannelMapper.deleteByRuleIds(ruleIds);
         return true;
+    }
+
+    @Override
+    public List<AlertRule> getCurActiveRule() {
+        return lambdaQuery()
+                .eq(AlertRule::getDeleted,0)
+                .eq(AlertRule::getEnabled,1)
+                .and(lambdaQueryWrapper-> lambdaQueryWrapper
+                        .eq(AlertRule::getMuteEnabled, 0)
+                        .or(chain->{
+                            chain.eq(AlertRule::getMuteEnabled,1)
+                                    .lt(AlertRule::getMuteStart, LocalDateTime.now())
+                                    .gt(AlertRule::getMuteEnd, LocalDateTime.now());
+                        })).list();
     }
 }

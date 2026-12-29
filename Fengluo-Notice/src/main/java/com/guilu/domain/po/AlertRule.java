@@ -58,12 +58,6 @@ public class AlertRule implements Serializable {
     private String expression;
 
     /**
-     * 条件持续满足多少秒后触发告警
-     */
-    @TableField("duration_seconds")
-    private Integer durationSeconds;
-
-    /**
      * 告警级别：info/warn/err
      */
     @TableField("severity")

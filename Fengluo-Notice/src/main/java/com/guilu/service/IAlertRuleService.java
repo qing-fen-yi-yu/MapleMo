@@ -6,6 +6,8 @@ import com.guilu.domain.po.AlertRule;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.guilu.enums.AlertSeverityType;
 
+import java.util.List;
+
 /**
  * <p>
  * 告警规则表 服务类
@@ -19,4 +21,6 @@ public interface IAlertRuleService extends IService<AlertRule> {
     Page<AlertRule> pageQuery(AlertRulePageQueryDto alertRulePageQueryDto);
 
     boolean removeByGroupId(Long id);
+
+    List<AlertRule> getCurActiveRule();
 }

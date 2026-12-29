@@ -1,0 +1,9 @@
+{
+  "properties": [
+    {
+      "name": "monitor.metrics.log.source",
+      "type": "com.guilu.enums.LogSourceType",
+      "description": "数据扫描源头，默认Prometheus"
+    }
+  ]
+}

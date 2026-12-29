@@ -46,7 +46,7 @@ import java.util.List;
 public class TaskExecutionServiceImpl extends ServiceImpl<TaskExecutionMapper, TaskExecution> implements ITaskExecutionService {
     private final QueryCreateUtils<TaskExecution> queryCreateUtils = new QueryCreateUtils<>();
     private final EsClient esClient;
-    @Value("task.dispatch.log.es")
+    @Value("${task.dispatch.log.es:false}")
     private boolean esLog;
 
     @Override
@@ -92,7 +92,7 @@ public class TaskExecutionServiceImpl extends ServiceImpl<TaskExecutionMapper, T
             Boolean data = result.getData();
             if(Boolean.FALSE.equals(data)){
                 //索引不存在先创建索引
-                esClient.createIndex(TaskDispatchLogMapping.class);
+                esClient.createIndex(new TaskDispatchLogMapping());
             }
             if(data == null){
                 log.error("Es端响应错误,errCode{},errMsg{}",result.getCode(),result.getMessage());

@@ -9,7 +9,6 @@ import org.aspectj.lang.annotation.Aspect;
 
 @Aspect
 public record GlobalExceptionAspect(GlobalExceptionHandler handler) {
-    private static final Log log = LogFactory.getLog(GlobalExceptionAspect.class);
 
     @AfterThrowing(
             pointcut = "@within(com.guilu.exceptionHandler.annotations.GlobalChainHandler)",
@@ -17,6 +16,5 @@ public record GlobalExceptionAspect(GlobalExceptionHandler handler) {
     )
     public void chainAspectHandler(JoinPoint joinPoint, Throwable ex) throws Throwable {
         handler.chainHandler(ex);
-        log.info("捕获异常{}",ex);
     }
 }

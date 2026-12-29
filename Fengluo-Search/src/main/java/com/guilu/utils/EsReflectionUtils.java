@@ -33,7 +33,7 @@ public class EsReflectionUtils {
                 } else {
                     name = filedName;
                 }
-                Object value = field.get(field.getName());
+                Object value = field.get(param);
                 if(value != null){
                     jsonObject.set(name,value);
                 }
@@ -99,9 +99,7 @@ public class EsReflectionUtils {
         return getIndexPropertiesJsonObject(indexMappings).toJSONString(0);
     }
     public static JSONObject getIndexPropertiesJsonObject(IndexProperties indexProperties){
-        JSONObject jsonProperties =  JsonUtils.createObj();
-        return JsonUtils.createObj()
-                .set("properties", getIndexPropertiesJsonObject(indexProperties.getMapping()));
+        return getIndexPropertiesJsonObject(indexProperties.getMapping());
     }
     public static JSONObject getIndexPropertiesJsonObject(Collection<IndexMapping> indexMappings){
         JSONObject jsonProperties =  JsonUtils.createObj();
@@ -129,6 +127,9 @@ public class EsReflectionUtils {
     private static List<Field> getTheClassField(Class<?> clazz){
         ArrayList<Field> fields = new ArrayList<>();
         while(clazz != null && clazz != Object.class){
+            if(clazz.getName().startsWith("java.") || clazz.getName().startsWith("javax.")) {
+                break;
+            }
             Field[] declaredFields = clazz.getDeclaredFields();
             fields.addAll(Arrays.asList(declaredFields));
             clazz = clazz.getSuperclass();
