@@ -2,8 +2,8 @@ package com.guilu.utils;
 
 import com.guilu.domain.dto.Es.SearchQueryDto.CompoundBoolSearchQuery;
 import com.guilu.domain.dto.Es.SearchQueryDto.CompoundScoreSearchQuery;
-import com.guilu.domain.dto.Es.SearchQueryDto.SearchQuery;
 import com.guilu.domain.dto.Es.SearchQueryDto.EsSearchDto;
+import com.guilu.domain.dto.Es.SearchQueryDto.SearchQuery;
 import com.guilu.enums.EsQueryType;
 import com.guilu.exception.BusinessException.BadDataException;
 import org.elasticsearch.action.search.SearchResponse;
@@ -23,72 +23,99 @@ import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.fetch.subphase.highlight.HighlightBuilder;
 import org.elasticsearch.search.fetch.subphase.highlight.HighlightField;
 import org.elasticsearch.search.sort.SortOrder;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 @Component
 public class EsDocSearchUtils {
-    private final ExecutorService executorService;
-    public EsDocSearchUtils(@Qualifier("EsQueryBuilderTP") ExecutorService executorService) {
-        this.executorService = executorService;
-    }
-    /** 处理Search查询Builder */
-    public void toSetSearchBuilderRes(EsSearchDto searchQuery, SearchSourceBuilder searchSourceBuilder){
-        Integer pageSize = searchQuery.getPageSize();
-        Integer current = searchQuery.getCurrent();
-        SearchQuery.ResHandle resHandle = searchQuery.getResHandle();
-        if(pageSize != null && pageSize > 0){
-            searchSourceBuilder.from((current-1)*pageSize);
+
+    /**
+     * 设置分页、排序与高亮。
+     */
+    public void toSetSearchBuilderRes(EsSearchDto esSearchDto, SearchSourceBuilder searchSourceBuilder) {
+        if (esSearchDto == null || searchSourceBuilder == null) {
+            return;
         }
-        if(current != null && current > 0){
-            searchSourceBuilder.size(current);
+        Integer pageSize = esSearchDto.getPageSize();
+        Integer current = esSearchDto.getCurrent();
+        if (pageSize != null || current != null) {
+            int page = current == null || current < 1 ? 1 : current;
+            int size = pageSize == null || pageSize < 1 ? 10 : pageSize;
+            searchSourceBuilder.from((page - 1) * size).size(size);
         }
-        // 处理文档查询结果
-        List<SearchQuery.ResHandle.HighLight> highLights = resHandle.getHighLights();
+
+        SearchQuery.ResHandle resHandle = esSearchDto.getResHandle();
+        if (resHandle == null) {
+            return;
+        }
         List<SearchQuery.ResHandle.Sort> sorts = resHandle.getSorts();
-        // 对文档的排序进行处理
-        if(CollUtils.isNotEmpty(sorts)){
+        if (CollUtils.isNotEmpty(sorts)) {
             for (SearchQuery.ResHandle.Sort sort : sorts) {
+                if (sort == null || StringUtils.isBlank(sort.getField())) {
+                    continue;
+                }
                 String order = sort.getOrder();
-                String field = sort.getField();
-                if(order.equals("DESC") || order.equals("desc")){
-                    searchSourceBuilder.sort(field, SortOrder.DESC);
-                } else if(order.equals("ASC") ||  order.equals("asc")){
-                    searchSourceBuilder.sort(field,SortOrder.ASC);
+                if (order == null || order.equalsIgnoreCase("asc")) {
+                    searchSourceBuilder.sort(sort.getField(), SortOrder.ASC);
+                } else if (order.equalsIgnoreCase("desc")) {
+                    searchSourceBuilder.sort(sort.getField(), SortOrder.DESC);
+                } else {
+                    throw new BadDataException("不支持的排序方向: " + order);
                 }
             }
         }
-        //处理高亮
-        if(CollUtils.isNotEmpty(highLights)){
+
+        List<SearchQuery.ResHandle.HighLight> highLights = resHandle.getHighLights();
+        if (CollUtils.isNotEmpty(highLights)) {
+            HighlightBuilder highlightBuilder = new HighlightBuilder();
+            boolean hasField = false;
+            QueryBuilder globalHighlightQuery = null;
             for (SearchQuery.ResHandle.HighLight highLight : highLights) {
-                String field = highLight.getField();
-                Boolean requireFieldMatch = highLight.getRequireFieldMatch();
-                Collection<String> preTags = highLight.getPreTags();
-                Collection<String> postTags = highLight.getPostTags();
-                QueryBuilder filter = handleQueryBuilders(highLight.getFilter(),searchQuery.getQuery().getQueryType());
-                searchSourceBuilder.highlighter(
-                        new HighlightBuilder()
-                                .field(field)
-                                .requireFieldMatch(requireFieldMatch)
-                                .preTags(preTags.toArray(new String[0]))
-                                .postTags(postTags.toArray(new String[0]))
-                                .highlightQuery(filter)
-                );
+                if (highLight == null || StringUtils.isBlank(highLight.getField())) {
+                    continue;
+                }
+                HighlightBuilder.Field field = new HighlightBuilder.Field(highLight.getField());
+                if (highLight.getRequireFieldMatch() != null) {
+                    field.requireFieldMatch(highLight.getRequireFieldMatch());
+                }
+                highlightBuilder.field(field);
+                hasField = true;
+                if (CollUtils.isNotEmpty(highLight.getPreTags())) {
+                    highlightBuilder.preTags(highLight.getPreTags().toArray(new String[0]));
+                }
+                if (CollUtils.isNotEmpty(highLight.getPostTags())) {
+                    highlightBuilder.postTags(highLight.getPostTags().toArray(new String[0]));
+                }
+                if (globalHighlightQuery == null && highLight.getFilter() != null) {
+                    globalHighlightQuery = handleQueryBuilders(highLight.getFilter(), null);
+                }
+            }
+            if (hasField) {
+                if (globalHighlightQuery != null) {
+                    highlightBuilder.highlightQuery(globalHighlightQuery);
+                }
+                searchSourceBuilder.highlighter(highlightBuilder);
             }
         }
     }
-    /** 对检索结果进行json字符串拼接 */
+
+    /**
+     * 将检索结果转换为 {文档ID: JSON字符串}。
+     */
     public Map<String, String> searchToString(SearchResponse searchResponse, SearchQuery.ResHandle resHandle) {
+        if (searchResponse == null) {
+            return CollUtils.emptyMap();
+        }
         SearchHits hits = searchResponse.getHits();
         if (hits == null || hits.getHits() == null) {
             return CollUtils.emptyMap();
         }
-        // 搭建高亮索引
         Map<String, SearchQuery.ResHandle.HighLight> highHandle = new HashMap<>();
         if (resHandle != null && resHandle.getHighLights() != null) {
             for (SearchQuery.ResHandle.HighLight highLight : resHandle.getHighLights()) {
@@ -100,43 +127,39 @@ public class EsDocSearchUtils {
 
         Map<String, String> res = new LinkedHashMap<>(hits.getHits().length);
         for (SearchHit hit : hits) {
+            Map<String, Object> sourceMap = hit.getSourceAsMap();
             String ansJson = hit.getSourceAsString();
+            if (ansJson == null && sourceMap != null) {
+                ansJson = JsonUtils.parse(sourceMap).toJSONString(0);
+            }
 
-            //命中高亮索引
             Map<String, HighlightField> highlightFields = hit.getHighlightFields();
             if (!highHandle.isEmpty() && highlightFields != null && !highlightFields.isEmpty()) {
-                Map<String, Object> sourceMap = hit.getSourceAsMap();
-                if (sourceMap == null) {
-                    sourceMap = new LinkedHashMap<>();
-                } else {
-                    sourceMap = new LinkedHashMap<>(sourceMap);
-                }
-
+                Map<String, Object> highlightedSource = sourceMap == null
+                        ? new LinkedHashMap<>()
+                        : new LinkedHashMap<>(sourceMap);
                 for (Map.Entry<String, HighlightField> entry : highlightFields.entrySet()) {
                     String field = entry.getKey();
                     HighlightField hf = entry.getValue();
                     if (hf == null || hf.getFragments() == null || hf.getFragments().length == 0) {
                         continue;
                     }
-
                     SearchQuery.ResHandle.HighLight hl = highHandle.get(field);
                     boolean replace = hl != null && Boolean.TRUE.equals(hl.getReplaceHighLight());
                     String highlighted = joinFragments(hf);
-
                     if (replace) {
-                        // 替换模式：用高亮文本覆盖原字段
-                        putNestedValue(sourceMap, field, highlighted);
+                        putNestedValue(highlightedSource, field, highlighted);
                     } else {
-                        // 非替换模式：原字段保留
-                        putNestedValue(sourceMap, field + "_highlight", highlighted);
+                        putNestedValue(highlightedSource, field + "_highlight", highlighted);
                     }
                 }
-                ansJson = JsonUtils.createObj().set("source",sourceMap).toJSONString(0);
+                ansJson = JsonUtils.createObj().set("source", highlightedSource).toJSONString(0);
             }
             res.put(hit.getId(), ansJson);
         }
         return res;
     }
+
     private String joinFragments(HighlightField hf) {
         StringBuilder sb = new StringBuilder();
         for (Text fragment : hf.getFragments()) {
@@ -148,7 +171,10 @@ public class EsDocSearchUtils {
         return sb.toString();
     }
 
-    /** 支持嵌套字段路径 */
+    /**
+     * 支持嵌套字段路径。
+     */
+    @SuppressWarnings("unchecked")
     private void putNestedValue(Map<String, Object> root, String path, Object value) {
         if (path == null || path.isBlank()) {
             return;
@@ -169,202 +195,206 @@ public class EsDocSearchUtils {
         current.put(segments[segments.length - 1], value);
     }
 
-    /** 将searchQuery设置为对应的QueryBuilder*/
-    public QueryBuilder handleQueryBuilders(SearchQuery searchQuery, EsQueryType esQueryType){
-        if(searchQuery == null){
+    /**
+     * 将 SearchQuery 转换为 QueryBuilder。esQueryType 为空时按查询实例类型推断。
+     */
+    public QueryBuilder handleQueryBuilders(SearchQuery searchQuery, EsQueryType esQueryType) {
+        if (searchQuery == null) {
             return QueryBuilders.matchAllQuery();
         }
-        if(esQueryType == null){
+        EsQueryType queryType = esQueryType != null ? esQueryType : searchQuery.resolveQueryType();
+        if (queryType == null) {
             throw new BadDataException("查询类型禁止为空");
         }
-        return switch (esQueryType){
+        QueryBuilder builder = switch (queryType) {
             case SCOREQUERY -> scoreQueryBuilder(searchQuery);
             case BOOLQUERY -> boolQueryBuilder(searchQuery);
             case MATCH -> matchQueryBuilder(searchQuery);
             case EXACT -> exactQueryBuilder(searchQuery);
             case GEO -> geoQueryBuilder(searchQuery);
         };
+        if (builder == null) {
+            throw new BadDataException("不支持的查询条件: " + searchQuery.getClass().getSimpleName());
+        }
+        return builder;
     }
+
     public QueryBuilder exactQueryBuilder(SearchQuery searchQuery) {
         if (searchQuery == null) {
             throw new BadDataException("查询条件不能为空");
         }
         QueryBuilder queryBuilder = null;
-        // exists
         if (searchQuery instanceof SearchQuery.ExactMatch.Exists exists) {
+            requireNotBlank(exists.getField(), "exists 查询字段不能为空");
             queryBuilder = QueryBuilders.existsQuery(exists.getField());
-        }
-
-        // ids：按文档 _id 批量查询
-        if (searchQuery instanceof SearchQuery.ExactMatch.Ids ids) {
+        } else if (searchQuery instanceof SearchQuery.ExactMatch.Ids ids) {
             Collection<String> idList = ids.getIds();
-            if (idList == null || idList.isEmpty()) {
+            if (CollUtils.isEmpty(idList)) {
                 throw new BadDataException("ids 查询的 id 集合不能为空");
             }
             queryBuilder = QueryBuilders.idsQuery().addIds(idList.toArray(new String[0]));
-        }
-
-        // prefix
-        if (searchQuery instanceof SearchQuery.ExactMatch.Prefix prefix) {
+        } else if (searchQuery instanceof SearchQuery.ExactMatch.Prefix prefix) {
+            requireNotBlank(prefix.getField(), "prefix 查询字段不能为空");
+            requireNotBlank(prefix.getValue(), "prefix 查询值不能为空");
             queryBuilder = QueryBuilders.prefixQuery(prefix.getField(), prefix.getValue());
-        }
-
-        // range
-        if (searchQuery instanceof SearchQuery.ExactMatch.Range range) {
+        } else if (searchQuery instanceof SearchQuery.ExactMatch.Range range) {
+            requireNotBlank(range.getField(), "range 查询字段不能为空");
             RangeQueryBuilder rq = QueryBuilders.rangeQuery(range.getField());
-            boolean g = false;
-            boolean l = false;
-            if(StringUtils.isNotBlank(range.getGt())){
+            boolean hasLower = false;
+            boolean hasUpper = false;
+            if (StringUtils.isNotBlank(range.getGt())) {
                 rq.gt(range.getGt());
-                g = true;
-            }
-            if(StringUtils.isNotBlank(range.getLt())){
-                rq.lt(range.getLt());
-                l = true;
-            }
-            if(!g && StringUtils.isNotBlank(range.getGte())){
+                hasLower = true;
+            } else if (StringUtils.isNotBlank(range.getGte())) {
                 rq.gte(range.getGte());
+                hasLower = true;
             }
-            if(!l && StringUtils.isNotBlank(range.getLte())){
+            if (StringUtils.isNotBlank(range.getLt())) {
+                rq.lt(range.getLt());
+                hasUpper = true;
+            } else if (StringUtils.isNotBlank(range.getLte())) {
                 rq.lte(range.getLte());
+                hasUpper = true;
+            }
+            if (!hasLower && !hasUpper) {
+                throw new BadDataException("range 查询至少需要一个边界值");
             }
             queryBuilder = rq;
-        }
-
-        // regexp
-        if (searchQuery instanceof SearchQuery.ExactMatch.Regexp regexp) {
+        } else if (searchQuery instanceof SearchQuery.ExactMatch.Regexp regexp) {
+            requireNotBlank(regexp.getField(), "regexp 查询字段不能为空");
+            requireNotBlank(regexp.getRegexp(), "regexp 查询表达式不能为空");
             queryBuilder = QueryBuilders.regexpQuery(regexp.getField(), regexp.getRegexp());
-        }
-
-        // term
-        if (searchQuery instanceof SearchQuery.ExactMatch.Term term) {
-            queryBuilder = QueryBuilders.termQuery(term.getField(), term.getValue());
-        }
-
-        // terms
-        if (searchQuery instanceof SearchQuery.ExactMatch.Terms terms) {
-            Collection<String> values = terms.getValues();
-            if(values != null && !values.isEmpty()) {
-                queryBuilder = QueryBuilders.termsQuery(terms.getField(), values);
+        } else if (searchQuery instanceof SearchQuery.ExactMatch.Term term) {
+            requireNotBlank(term.getField(), "term 查询字段不能为空");
+            if (term.getValue() == null) {
+                throw new BadDataException("term 查询值不能为空");
             }
+            queryBuilder = QueryBuilders.termQuery(term.getField(), term.getValue());
+        } else if (searchQuery instanceof SearchQuery.ExactMatch.Terms terms) {
+            requireNotBlank(terms.getField(), "terms 查询字段不能为空");
+            if (CollUtils.isEmpty(terms.getValues())) {
+                throw new BadDataException("terms 查询的值集合不能为空");
+            }
+            queryBuilder = QueryBuilders.termsQuery(terms.getField(), terms.getValues());
         }
-        return queryBuilder == null ? null:queryBuilder.boost(searchQuery.getBoost());
+        return applyBoost(queryBuilder, searchQuery);
     }
 
-    public QueryBuilder geoQueryBuilder(SearchQuery searchQuery){
+    public QueryBuilder geoQueryBuilder(SearchQuery searchQuery) {
+        if (searchQuery == null) {
+            throw new BadDataException("查询条件不能为空");
+        }
         QueryBuilder res = null;
-        if(searchQuery instanceof SearchQuery.GeoMatch.GeoBox geoBox){
-            String geoField = geoBox.getGeoField();
+        if (searchQuery instanceof SearchQuery.GeoMatch.GeoBox geoBox) {
+            requireNotBlank(geoBox.getGeoField(), "geo_box 查询字段不能为空");
             SearchQuery.GeoMatch.GeoPoint topLeft = geoBox.getTopLeft();
             SearchQuery.GeoMatch.GeoPoint bottomRight = geoBox.getBottomRight();
-            res = QueryBuilders.geoBoundingBoxQuery(geoField).setCorners(
-                    topLeft.getLat(),topLeft.getLon(),bottomRight.getLat(),bottomRight.getLon());
-        }  else if(searchQuery instanceof SearchQuery.GeoMatch.GeoDistance geoDistance){
-            String distance = geoDistance.getDistance();
+            if (topLeft == null || bottomRight == null) {
+                throw new BadDataException("geo_box 查询的左上角和右下角不能为空");
+            }
+            res = QueryBuilders.geoBoundingBoxQuery(geoBox.getGeoField()).setCorners(
+                    topLeft.getLat(), topLeft.getLon(), bottomRight.getLat(), bottomRight.getLon());
+        } else if (searchQuery instanceof SearchQuery.GeoMatch.GeoDistance geoDistance) {
+            requireNotBlank(geoDistance.getGeoField(), "geo_distance 查询字段不能为空");
+            requireNotBlank(geoDistance.getDistance(), "geo_distance 距离不能为空");
             SearchQuery.GeoMatch.GeoPoint geoPoint = geoDistance.getGeoPoint();
-            String geoField = geoDistance.getGeoField();
-            res=QueryBuilders.geoDistanceQuery(geoField).distance(distance).point(geoPoint.getLat(),geoPoint.getLon());
+            if (geoPoint == null) {
+                throw new BadDataException("geo_distance 查询坐标不能为空");
+            }
+            res = QueryBuilders.geoDistanceQuery(geoDistance.getGeoField())
+                    .distance(geoDistance.getDistance())
+                    .point(geoPoint.getLat(), geoPoint.getLon());
         }
-        return res != null ? res.boost(searchQuery.getBoost()) : null;
+        return applyBoost(res, searchQuery);
     }
-    public QueryBuilder matchQueryBuilder(SearchQuery searchQuery){
+
+    public QueryBuilder matchQueryBuilder(SearchQuery searchQuery) {
+        if (searchQuery == null) {
+            throw new BadDataException("查询条件不能为空");
+        }
         QueryBuilder res = null;
-        if(searchQuery instanceof SearchQuery.FullMatch.Match match){
-            String field = match.getField();
-            String value = match.getValue();
-            res = QueryBuilders.matchQuery(field,value);
-        } else if(searchQuery instanceof SearchQuery.FullMatch.MultiMatch multiMatch){
-            String value = multiMatch.getValue();
-            List<String> fields = multiMatch.getFields();
-            res = QueryBuilders.multiMatchQuery(value,fields.toArray(new String[0]));
+        if (searchQuery instanceof SearchQuery.FullMatch.Match match) {
+            requireNotBlank(match.getField(), "match 查询字段不能为空");
+            if (match.getValue() == null) {
+                throw new BadDataException("match 查询值不能为空");
+            }
+            var matchQuery = QueryBuilders.matchQuery(match.getField(), match.getValue());
+            if (StringUtils.isNotBlank(match.getAnalyzer())) {
+                matchQuery.analyzer(match.getAnalyzer());
+            }
+            res = matchQuery;
+        } else if (searchQuery instanceof SearchQuery.FullMatch.MultiMatch multiMatch) {
+            if (multiMatch.getValue() == null) {
+                throw new BadDataException("multi_match 查询值不能为空");
+            }
+            if (CollUtils.isEmpty(multiMatch.getFields())) {
+                throw new BadDataException("multi_match 查询字段不能为空");
+            }
+            var multiQuery = QueryBuilders.multiMatchQuery(
+                    multiMatch.getValue(), multiMatch.getFields().toArray(new String[0]));
+            if (StringUtils.isNotBlank(multiMatch.getAnalyzer())) {
+                multiQuery.analyzer(multiMatch.getAnalyzer());
+            }
+            res = multiQuery;
         }
-        return res == null ? null: res.boost(searchQuery.getBoost());
+        return applyBoost(res, searchQuery);
     }
-    /**布尔类型分数查询构造器*/
-    public QueryBuilder boolQueryBuilder(SearchQuery searchQuery){
-        if(searchQuery instanceof CompoundBoolSearchQuery boolSearch){
-            BoolQueryBuilder boolQueryBuilder = QueryBuilders.boolQuery();
 
-            List<SearchQuery> must = boolSearch.getMust();
-            List<SearchQuery> should = boolSearch.getShould();
-            List<SearchQuery> mustNot = boolSearch.getMustNot();
-            List<SearchQuery> filter = boolSearch.getFilter();
-            Integer minimumShouldMatch = boolSearch.getMinimumShouldMatch();
-
-            // 使用循环栅栏不断构建
-            CountDownLatch countDownLatch = new CountDownLatch(4);
-            CompletableFuture.runAsync(()->{
-                if(CollUtils.isNotEmpty(must)){
-                    for (SearchQuery query : must) {
-                        boolQueryBuilder.must(handleQueryBuilders(query,searchQuery.getQueryType()));
-                    }
-                }
-                countDownLatch.countDown();
-            },executorService);
-            CompletableFuture.runAsync(()->{
-                if(CollUtils.isNotEmpty(should)){
-                    for (SearchQuery query : should) {
-                        boolQueryBuilder.should(handleQueryBuilders(query,searchQuery.getQueryType()));
-                    }
-                }
-                countDownLatch.countDown();
-            },executorService);
-            CompletableFuture.runAsync(()->{
-                if(CollUtils.isNotEmpty(mustNot)){
-                    for (SearchQuery query : mustNot) {
-                        boolQueryBuilder.mustNot(handleQueryBuilders(query,searchQuery.getQueryType()));
-                    }
-                }
-                countDownLatch.countDown();
-            },executorService);
-            CompletableFuture.runAsync(()->{
-                if(CollUtils.isNotEmpty(filter)){
-                    for (SearchQuery query : filter) {
-                        boolQueryBuilder.filter(handleQueryBuilders(query,searchQuery.getQueryType()));
-                    }
-                }
-                countDownLatch.countDown();
-            },executorService);
-            try {
-                //阻塞当前进程等待递归构建完成,最多等待5s
-                countDownLatch.wait(1000*5);
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
-            }
-            boolQueryBuilder.minimumShouldMatch(minimumShouldMatch);
-            return boolQueryBuilder.boost(searchQuery.getBoost());
+    /**
+     * 布尔复合查询。
+     */
+    public QueryBuilder boolQueryBuilder(SearchQuery searchQuery) {
+        if (!(searchQuery instanceof CompoundBoolSearchQuery boolSearch)) {
+            return null;
         }
-        return null;
+        BoolQueryBuilder boolQueryBuilder = QueryBuilders.boolQuery();
+        boolean hasClause = false;
+        hasClause |= addClauses(boolSearch.getMust(), boolQueryBuilder::must);
+        hasClause |= addClauses(boolSearch.getShould(), boolQueryBuilder::should);
+        hasClause |= addClauses(boolSearch.getMustNot(), boolQueryBuilder::mustNot);
+        hasClause |= addClauses(boolSearch.getFilter(), boolQueryBuilder::filter);
+        if (!hasClause) {
+            return applyBoost(QueryBuilders.matchAllQuery(), searchQuery);
+        }
+        if (boolSearch.getMinimumShouldMatch() != null && CollUtils.isNotEmpty(boolSearch.getShould())) {
+            boolQueryBuilder.minimumShouldMatch(boolSearch.getMinimumShouldMatch());
+        }
+        return applyBoost(boolQueryBuilder, searchQuery);
     }
-    /**   分数复合查询工具类  */
-    public QueryBuilder scoreQueryBuilder(SearchQuery searchQuery){
-        if(searchQuery instanceof CompoundScoreSearchQuery scoreQuery){
-            CompoundScoreSearchQuery.ScoreType scoreType = scoreQuery.getScoreType();
-            CompoundScoreSearchQuery.BoostMode boostMode = scoreQuery.getBoostMode();
-            String score = scoreQuery.getScore() == null ? "" : scoreQuery.getScore();
-            SearchQuery filter = scoreQuery.getFilter();
 
-            QueryBuilder queryBuilder = handleQueryBuilders(filter,filter.getQueryType());
-            ScoreFunctionBuilder<?> scoreFunctionBuilder = null;
-            // 处理不同类型的加权
-            switch (scoreType) {
-                case FILED -> scoreFunctionBuilder = ScoreFunctionBuilders.fieldValueFactorFunction(score);
-                case RANDOM -> scoreFunctionBuilder = ScoreFunctionBuilders.randomFunction().seed(score);
-                case SCRIPT ->  scoreFunctionBuilder = ScoreFunctionBuilders.scriptFunction(score);
-                case WEIGHT -> scoreFunctionBuilder = ScoreFunctionBuilders.weightFactorFunction(Float.parseFloat(score));
+    private boolean addClauses(List<SearchQuery> queries, Consumer<QueryBuilder> consumer) {
+        if (CollUtils.isEmpty(queries)) {
+            return false;
+        }
+        boolean added = false;
+        for (SearchQuery query : queries) {
+            if (query == null) {
+                continue;
             }
+            consumer.accept(handleQueryBuilders(query, null));
+            added = true;
+        }
+        return added;
+    }
 
-            FunctionScoreQueryBuilder functionScoreQueryBuilder;
-            if(scoreFunctionBuilder != null){
-                functionScoreQueryBuilder = QueryBuilders.functionScoreQuery(scoreFunctionBuilder);
-            } else{
-                if(queryBuilder == null){
-                    queryBuilder = QueryBuilders.matchAllQuery();
-                }
-                functionScoreQueryBuilder = QueryBuilders.functionScoreQuery(queryBuilder);
-            }
-            // 加权模式
-            switch (boostMode){
+    /**
+     * 分数复合查询。
+     */
+    public QueryBuilder scoreQueryBuilder(SearchQuery searchQuery) {
+        if (!(searchQuery instanceof CompoundScoreSearchQuery scoreQuery)) {
+            return null;
+        }
+        QueryBuilder filterQuery = scoreQuery.getFilter() == null
+                ? QueryBuilders.matchAllQuery()
+                : handleQueryBuilders(scoreQuery.getFilter(), null);
+        ScoreFunctionBuilder<?> scoreFunctionBuilder = buildScoreFunction(scoreQuery);
+        FunctionScoreQueryBuilder functionScoreQueryBuilder = scoreFunctionBuilder == null
+                ? new FunctionScoreQueryBuilder(filterQuery)
+                : new FunctionScoreQueryBuilder(filterQuery, scoreFunctionBuilder);
+
+        CompoundScoreSearchQuery.BoostMode boostMode = scoreQuery.getBoostMode();
+        if (boostMode != null) {
+            switch (boostMode) {
                 case AVG -> functionScoreQueryBuilder.boostMode(CombineFunction.AVG);
                 case MAX -> functionScoreQueryBuilder.boostMode(CombineFunction.MAX);
                 case MIN -> functionScoreQueryBuilder.boostMode(CombineFunction.MIN);
@@ -372,18 +402,68 @@ public class EsDocSearchUtils {
                 case SUM -> functionScoreQueryBuilder.boostMode(CombineFunction.SUM);
                 case MULTIPLY -> functionScoreQueryBuilder.boostMode(CombineFunction.MULTIPLY);
             }
-            //得分模式
-            switch (scoreQuery.getScoreMode()){
-                case SUM -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.SUM);
-                case  MAX -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.MAX);
-                case  MIN -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.MIN);
-                case MULTIPLY ->  functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.MULTIPLY);
-                case AVG ->  functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.AVG);
-                case FIRST ->  functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.FIRST);
-            }
-            // 最后的boost占权比
-            return functionScoreQueryBuilder.boost(searchQuery.getBoost());
         }
-        return null;
+        CompoundScoreSearchQuery.ScoreMode scoreMode = scoreQuery.getScoreMode();
+        if (scoreMode != null) {
+            switch (scoreMode) {
+                case SUM -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.SUM);
+                case MAX -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.MAX);
+                case MIN -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.MIN);
+                case MULTIPLY -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.MULTIPLY);
+                case AVG -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.AVG);
+                case FIRST -> functionScoreQueryBuilder.scoreMode(FunctionScoreQuery.ScoreMode.FIRST);
+            }
+        }
+        return applyBoost(functionScoreQueryBuilder, searchQuery);
+    }
+
+    private ScoreFunctionBuilder<?> buildScoreFunction(CompoundScoreSearchQuery query) {
+        CompoundScoreSearchQuery.ScoreType scoreType = query.getScoreType();
+        if (scoreType == null) {
+            throw new BadDataException("分数查询类型不能为空");
+        }
+        return switch (scoreType) {
+            case WEIGHT -> {
+                Float weight = query.getWeight();
+                if (weight == null) {
+                    requireNotBlank(query.getScore(), "weight 查询权重不能为空");
+                    weight = Float.parseFloat(query.getScore().trim());
+                }
+                yield ScoreFunctionBuilders.weightFactorFunction(weight);
+            }
+            case FIELD -> {
+                String field = firstNonBlank(query.getField(), query.getScore());
+                requireNotBlank(field, "field_value_factor 查询字段不能为空");
+                yield ScoreFunctionBuilders.fieldValueFactorFunction(field);
+            }
+            case RANDOM -> {
+                String seed = firstNonBlank(query.getSeed(), query.getScore());
+                yield seed == null
+                        ? ScoreFunctionBuilders.randomFunction()
+                        : ScoreFunctionBuilders.randomFunction().seed(seed);
+            }
+            case SCRIPT -> {
+                String script = firstNonBlank(query.getScript(), query.getScore());
+                requireNotBlank(script, "script 查询脚本不能为空");
+                yield ScoreFunctionBuilders.scriptFunction(script);
+            }
+        };
+    }
+
+    private QueryBuilder applyBoost(QueryBuilder builder, SearchQuery query) {
+        if (builder != null && query != null && query.getBoost() != null) {
+            builder.boost(query.getBoost());
+        }
+        return builder;
+    }
+
+    private static String firstNonBlank(String first, String second) {
+        return StringUtils.isNotBlank(first) ? first.trim() : (StringUtils.isNotBlank(second) ? second.trim() : null);
+    }
+
+    private static void requireNotBlank(String value, String message) {
+        if (StringUtils.isBlank(value)) {
+            throw new BadDataException(message);
+        }
     }
 }

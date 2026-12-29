@@ -17,15 +17,15 @@ import java.util.Map;
 public class EsClientFallback implements FallbackFactory<EsClient> {
     @Override
     public EsClient create(Throwable cause) {
-        log.error(cause.getMessage(),cause);
+        log.error(cause == null ? "ES 服务调用失败" : cause.getMessage(), cause);
         return new EsClient() {
             @Override
-            public Result<Void> insertDoc(String index, String id, Object param) {
+            public Result<Void> insertDoc(String index, String id, Map<String, Object> param) {
                 return Result.error("文档插入失败");
             }
 
             @Override
-            public Result<Integer> bulkInsertDoc(String index, Collection<?> params) {
+            public Result<Integer> bulkInsertDoc(String index, Collection<Map<String, Object>> params) {
                 return Result.success(0);
             }
 
@@ -40,7 +40,7 @@ public class EsClientFallback implements FallbackFactory<EsClient> {
             }
 
             @Override
-            public Result<Void> updateDoc(String index, String id, Object param) {
+            public Result<Void> updateDoc(String index, String id, Map<String, Object> param) {
                 return Result.error("文档更新失败");
             }
 
@@ -80,11 +80,6 @@ public class EsClientFallback implements FallbackFactory<EsClient> {
             }
 
             @Override
-            public Result<Void> createIndex(Object param) {
-                return Result.error("索引创建失败");
-            }
-
-            @Override
             public Result<Boolean> exitedIndex(String index) {
                 return Result.error("索引查询失败");
             }
@@ -100,7 +95,7 @@ public class EsClientFallback implements FallbackFactory<EsClient> {
             }
 
             @Override
-            public Result<Void> deleteIndexs(Collection<String> indexes) {
+            public Result<Void> deleteIndexes(Collection<String> indexes) {
                 return Result.error("索引删除失败");
             }
 
@@ -110,7 +105,7 @@ public class EsClientFallback implements FallbackFactory<EsClient> {
             }
 
             @Override
-            public Result<Void> increaseIndex(String index, Collection<IndexMapping> indexMapping) {
+            public Result<Void> increaseIndex(String index, Collection<IndexMapping> indexMappings) {
                 return Result.error("索引新增字段失败");
             }
 

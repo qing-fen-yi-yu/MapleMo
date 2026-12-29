@@ -45,7 +45,7 @@ fl:
   mysql:
     host: ${server.sql-ip}
     port: ${server.port.mysql}
-    database: fl_task_tp
+    database: fl_alert
     username: guilu
     password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver

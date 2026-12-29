@@ -4,6 +4,12 @@
       "name": "monitor.metrics.log.source",
       "type": "com.guilu.enums.LogSourceType",
       "description": "数据扫描源头，默认Prometheus"
+    },
+    {
+      "name": "monitor.metrics.es.scan-seconds",
+      "type": "java.lang.Long",
+      "description": "ES 指标扫描时间窗口（秒），默认 60",
+      "defaultValue": 60
     }
   ]
 }

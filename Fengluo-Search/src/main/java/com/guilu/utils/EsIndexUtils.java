@@ -54,14 +54,6 @@ public class EsIndexUtils {
         return createIndexRequest(index, getIndexPropertiesJson(indexProperties));
     }
 
-    public static CreateIndexRequest createIndexRequest(Object param) {
-        return createIndexRequest(getIndexName(param), getIndexMapping(param));
-    }
-
-    public static CreateIndexRequest createIndex(Object param) {
-        return createIndexRequest(param);
-    }
-
     /* ==================== 删除索引请求 ==================== */
 
     public static DeleteIndexRequest deleteIndexRequest(String... indexName) {
@@ -101,6 +93,13 @@ public class EsIndexUtils {
 
     public static PutMappingRequest updateMappingRequest(String index, Collection<IndexMapping> indexMappings) {
         return putMappingRequest(index).source(getIndexPropertiesJson(indexMappings), XContentType.JSON);
+    }
+
+    public static PutMappingRequest updateMappingRequest(IndexProperties indexProperties) {
+        if (indexProperties == null) {
+            throw new BadDataException("索引属性不能为空");
+        }
+        return updateMappingRequest(indexProperties.getIndex(), indexProperties.getMapping());
     }
 
     public static PutMappingRequest updateMappingRequest(String index, IndexMapping... indexMappings) {

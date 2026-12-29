@@ -11,57 +11,60 @@ import java.io.IOException;
 import java.util.Collection;
 
 @RestController
-@RequestMapping("es/index")
+@RequestMapping("/es/index")
 public class EsIndexController {
     @Resource
     private EsIndexService esIndexService;
 
     @PostMapping("/create/{index}")
-    public Result<Void> createIndex(@PathVariable String index, @RequestBody String mapping){
-        esIndexService.createIndex(index,mapping);
+    public Result<Void> createIndex(@PathVariable String index, @RequestBody String mapping) {
+        esIndexService.createIndex(index, mapping);
         return Result.success();
     }
-    @PostMapping("create/properties")
-    public Result<Void> createIndex(@RequestBody IndexProperties indexProperties){
+
+    @PostMapping("/create/properties")
+    public Result<Void> createIndex(@RequestBody IndexProperties indexProperties) {
         esIndexService.createIndexByProperties(indexProperties);
         return Result.success();
     }
-    @PostMapping("create/object")
-    public Result<Void> createIndex(@RequestBody Object param){
-        esIndexService.createIndexByObject(param);
-        return Result.success();
-    }
-    @GetMapping("exit/{index}")
+
+    @GetMapping("/exit/{index}")
     public Result<Boolean> exitedIndex(@PathVariable String index) throws IOException {
         return Result.success(esIndexService.exitedIndex(index));
     }
-    @GetMapping("{index}")
-    public Result<IndexProperties> getIndexInfo(@PathVariable String index){
+
+    @GetMapping("/{index}")
+    public Result<IndexProperties> getIndexInfo(@PathVariable String index) {
         return Result.success(esIndexService.getIndexInfo(index));
     }
-    @DeleteMapping("{index}")
-    public Result<Void> deleteIndex(@PathVariable String index){
+
+    @DeleteMapping("/{index}")
+    public Result<Void> deleteIndex(@PathVariable String index) {
         esIndexService.deleteIndex(index);
         return Result.success();
     }
-    @DeleteMapping("delete/indexs")
-    public Result<Void> deleteIndexs(@RequestBody Collection<String> indexes){
+
+    @DeleteMapping("/delete/indexs")
+    public Result<Void> deleteIndexes(@RequestBody Collection<String> indexes) {
         esIndexService.deleteIndexs(indexes);
         return Result.success();
     }
 
-    @PutMapping("{index}")
-    public Result<Void> increaseIndex(@PathVariable String index,@RequestBody IndexMapping indexMapping){
-        esIndexService.increaseIndex(index,indexMapping);
+    @PutMapping("/{index}")
+    public Result<Void> increaseIndex(@PathVariable String index, @RequestBody IndexMapping indexMapping) {
+        esIndexService.increaseIndex(index, indexMapping);
         return Result.success();
     }
-    @PutMapping("increase/{index}")
-    public Result<Void> increaseIndex(@PathVariable String index,@RequestBody Collection<IndexMapping> indexMapping){
-        esIndexService.increaseIndexMappings(index,indexMapping);
+
+    @PutMapping("/increase/{index}")
+    public Result<Void> increaseIndexes(@PathVariable String index,
+                                         @RequestBody Collection<IndexMapping> indexMappings) {
+        esIndexService.increaseIndexMappings(index, indexMappings);
         return Result.success();
     }
-    @PutMapping("update")
-    public Result<Void> updateTheIndex(@RequestBody IndexProperties indexProperties){
+
+    @PutMapping("/update")
+    public Result<Void> updateTheIndex(@RequestBody IndexProperties indexProperties) {
         esIndexService.updateTheIndex(indexProperties);
         return Result.success();
     }

@@ -12,7 +12,6 @@ import com.guilu.manager.TaskManager;
 import com.guilu.serverClient.Web.WebClientResultInfo;
 import com.guilu.serverClient.Web.WebDispatchClient;
 import com.guilu.utils.BeanUtils;
-import com.guilu.utils.JsonUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.client.ServiceInstance;
@@ -248,11 +247,12 @@ public class TaskClient {
         if (instances.isEmpty()) {
             throw new ConnectionException("任务调度中心记录节点已全部关闭，记录将丢失");
         }
-        String body = JsonUtils.parse(records).toJSONString(0);
         for (ServiceInstance serviceInstance : instances) {
+            // 直接传对象，由 WebClient 的 Jackson 编码器设置 application/json。
+            // 传 String 会被 StringHttpMessageWriter 按 text/plain 发送，导致接收端 415。
             WebClientResultInfo info = webDispatchClient.postDispatch(
-                    serviceInstance, body, RECORD_SERVICE,
-                    webDispatchClient.path(Task.RECORDTASK), BOOLEAN_RESPONSE);
+                    serviceInstance, records, RECORD_SERVICE,
+                    webDispatchClient.path(Task.TASKRECORDURL), BOOLEAN_RESPONSE);
             if (webDispatchClient.validResult(info)) {
                 return true;
             }

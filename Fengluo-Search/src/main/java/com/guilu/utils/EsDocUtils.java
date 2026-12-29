@@ -17,7 +17,9 @@ import org.elasticsearch.action.update.UpdateResponse;
 import org.elasticsearch.client.RequestOptions;
 import org.elasticsearch.client.RestHighLevelClient;
 import org.elasticsearch.common.xcontent.XContentType;
+import org.elasticsearch.index.query.BoolQueryBuilder;
 import org.elasticsearch.index.query.QueryBuilder;
+import org.elasticsearch.index.query.QueryBuilders;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 
 import java.io.IOException;
@@ -66,10 +68,10 @@ public class EsDocUtils {
         return new GetRequest(index);
     }
     public static GetRequest getDocRequest(String index,String id){
-        return new GetRequest(index,id);
+        return new GetRequest(index.toLowerCase(),id);
     }
     public static GetRequest getDocRequest(String index,Long id){
-        return getDocRequest(index,String.valueOf(id));
+        return getDocRequest(index.toLowerCase(),String.valueOf(id));
     }
     /**
      * 更新文档Request
@@ -78,7 +80,7 @@ public class EsDocUtils {
         if(index == null || index.isBlank() || id == null || id.isBlank()){
             throw new BadDataException("索引库名或文档Id为空");
         }
-        return new UpdateRequest(index,id);
+        return new UpdateRequest(index.toLowerCase(),id);
     }
     public static UpdateRequest updateDocRequest(String index,String id,Object param){
         UpdateRequest request = updateDocRequest(index, id);
@@ -130,13 +132,27 @@ public class EsDocUtils {
     }
 
     public static SearchRequest searchRequest(String index, QueryBuilder... queryBuilders){
+        if (queryBuilders == null || queryBuilders.length == 0) {
+            return searchRequest(index);
+        }
         SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder();
-        for (QueryBuilder queryBuilder : queryBuilders) {
-            searchSourceBuilder.query(queryBuilder);
+        if (queryBuilders.length == 1) {
+            searchSourceBuilder.query(queryBuilders[0]);
+        } else {
+            BoolQueryBuilder boolQuery = QueryBuilders.boolQuery();
+            for (QueryBuilder queryBuilder : queryBuilders) {
+                if (queryBuilder != null) {
+                    boolQuery.must(queryBuilder);
+                }
+            }
+            searchSourceBuilder.query(boolQuery);
         }
         return searchRequest(index,searchSourceBuilder);
     }
     public static SearchRequest searchRequest(String index, Collection<QueryBuilder> queryBuilders){
+        if (queryBuilders == null || queryBuilders.isEmpty()) {
+            return searchRequest(index);
+        }
         return searchRequest(index,queryBuilders.toArray(new QueryBuilder[0]));
     }
 

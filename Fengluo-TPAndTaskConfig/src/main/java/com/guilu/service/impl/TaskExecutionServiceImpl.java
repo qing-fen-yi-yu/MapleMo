@@ -4,7 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.guilu.client.Search.EsClient;
 import com.guilu.constant.EsIndexConstants;
+import com.guilu.constants.ResultInfo;
 import com.guilu.domain.Result;
+import com.guilu.domain.dto.Es.EsMappingUtils;
+import com.guilu.domain.dto.Es.IndexProperties;
 import com.guilu.domain.dto.query.TaskExecutionQueryDto;
 import com.guilu.domain.po.Task.TaskExecutionRecord;
 import com.guilu.domain.po.TaskExecution;
@@ -31,6 +34,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -86,24 +90,64 @@ public class TaskExecutionServiceImpl extends ServiceImpl<TaskExecutionMapper, T
     @Transactional
     @Override
     public Boolean saveRecord(List<TaskExecution> entities) {
-        boolean b = saveBatch(entities);
-        if(esLog && b){
-            Result<Boolean> result = esClient.exitedIndex(EsIndexConstants.TASKDISPATCHLOG);
-            Boolean data = result.getData();
-            if(Boolean.FALSE.equals(data)){
-                //索引不存在先创建索引
-                esClient.createIndex(new TaskDispatchLogMapping());
+        boolean saved = saveBatch(entities);
+        if (saved && esLog && entities != null && !entities.isEmpty()) {
+            syncToEs(entities);
+        }
+        return saved;
+    }
+
+    /**
+     * 将任务执行记录同步到 ES。
+     * ES 写入失败只记录日志，不影响已落库的数据库记录。
+     */
+    private void syncToEs(List<TaskExecution> entities) {
+        try {
+            Result<Boolean> existResult = esClient.exitedIndex(EsIndexConstants.TASKDISPATCHLOG);
+            if (existResult == null || existResult.getCode() != ResultInfo.Code.SUCCESS) {
+                log.error("ES:任务调度索引库校验失败, code={}, message={}",
+                        existResult == null ? null : existResult.getCode(),
+                        existResult == null ? null : existResult.getMessage());
+                return;
             }
-            if(data == null){
-                log.error("Es端响应错误,errCode{},errMsg{}",result.getCode(),result.getMessage());
-            } else {
-                //记录日志
-                Result<Integer> integerResult = esClient.bulkInsertDoc(EsIndexConstants.TASKDISPATCHLOG, entities);
-                if(!integerResult.getData().equals(entities.size())){
-                    log.error("{}条数据未插入成功",entities.size()-integerResult.getData());
+            if (!Boolean.TRUE.equals(existResult.getData())) {
+                Result<Void> createResult = esClient.createIndex(
+                        IndexProperties.from(TaskDispatchLogMapping.class));
+                if (createResult == null || createResult.getCode() != ResultInfo.Code.SUCCESS) {
+                    log.error("ES:任务调度索引库创建失败, code={}, message={}",
+                            createResult == null ? null : createResult.getCode(),
+                            createResult == null ? null : createResult.getMessage());
+                    return;
                 }
             }
+
+            List<Map<String, Object>> documents = entities.stream()
+                    .map(this::toEsDocument)
+                    .toList();
+            Result<Integer> insertResult = esClient.bulkInsertDoc(
+                    EsIndexConstants.TASKDISPATCHLOG, documents);
+            if (insertResult == null || insertResult.getCode() != ResultInfo.Code.SUCCESS) {
+                log.error("ES:任务执行记录写入失败, code={}, message={}",
+                        insertResult == null ? null : insertResult.getCode(),
+                        insertResult == null ? null : insertResult.getMessage());
+                return;
+            }
+            Integer inserted = insertResult.getData();
+            if (inserted == null || inserted != documents.size()) {
+                log.error("ES:任务执行记录部分写入失败, total={}, success={}",
+                        documents.size(), inserted);
+            }
+        } catch (Exception e) {
+            log.error("ES:任务执行记录写入异常", e);
         }
-        return b;
+    }
+
+    private Map<String, Object> toEsDocument(TaskExecution entity) {
+        TaskDispatchLogMapping mapping = new TaskDispatchLogMapping();
+        BeanUtils.copyProperties(entity, mapping, "status");
+        if (entity.getStatus() != null) {
+            mapping.setStatus(entity.getStatus().getStatus());
+        }
+        return EsMappingUtils.toDocumentMap(mapping);
     }
 }

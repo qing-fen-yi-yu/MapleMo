@@ -6,6 +6,7 @@ import com.guilu.domain.po.AlertChannel;
 import com.guilu.domain.po.ChannelConfig.MailConfig;
 import com.guilu.domain.query.QueryPage;
 import com.guilu.enums.ChannelType;
+import com.guilu.exception.BusinessException.BadDataException;
 import com.guilu.mapper.AlertChannelMapper;
 import com.guilu.service.IAlertChannelService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -50,13 +51,17 @@ public class AlertChannelServiceImpl extends ServiceImpl<AlertChannelMapper, Ale
     }
 
     @Override
-    public boolean sendInfo(ChannelType channelType, String configJson,long timeout ,String title, String content) {
-        if(channelType == ChannelType.MAIL){
-            return MailUtils.sendTest(configJson, MailConfig.class);
+    public boolean sendInfo(ChannelType channelType, String configJson, long timeout, String title, String content) {
+        if (channelType == null || configJson == null || configJson.isBlank()) {
+            throw new BadDataException("消息渠道配置不能为空");
         }
-        HttpClient httpClient = ChannelRequestUtils.createHttpClient(timeout);
+        if (channelType == ChannelType.MAIL) {
+            return MailUtils.send(configJson, MailConfig.class, title, content);
+        }
+        long timeoutSeconds = timeout > 0 ? timeout : 5L;
+        HttpClient httpClient = ChannelRequestUtils.createHttpClient(timeoutSeconds);
         HttpRequest httpRequest =
-                ChannelRequestUtils.createHttpRequest(channelType, configJson, "MMo枫落知秋(*ˊ˘ˋ*)", "这是一条测试消息");
+                ChannelRequestUtils.createHttpRequest(channelType, configJson, title, content);
         CompletableFuture<HttpResponse<String>> response =
                 httpClient.sendAsync(httpRequest, HttpResponse.BodyHandlers.ofString());
         try {
@@ -67,13 +72,17 @@ public class AlertChannelServiceImpl extends ServiceImpl<AlertChannelMapper, Ale
     }
 
     @Override
-    public boolean sendInfo(AlertChannel alertChannel,String title,String content) {
-        return sendInfo(alertChannel.getChannelType(),alertChannel.getConfigJson(),alertChannel.getTimeout(),title,content);
+    public boolean sendInfo(AlertChannel alertChannel, String title, String content) {
+        if (alertChannel == null) {
+            throw new BadDataException("消息渠道不存在");
+        }
+        return sendInfo(alertChannel.getChannelType(), alertChannel.getConfigJson(),
+                alertChannel.getTimeout() == null ? 5L : alertChannel.getTimeout(), title, content);
     }
 
     @Override
     public boolean sendInfo(Long id, String title, String content) {
-        return sendInfo(getById(id),title,content);
+        return sendInfo(getById(id), title, content);
     }
 
 }

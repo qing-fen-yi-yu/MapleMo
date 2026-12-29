@@ -46,7 +46,7 @@ public class EsDocService {
     /**
      * 插入/覆盖文档。
      */
-    public void insertDoc(String index, String id, Object param) {
+    public void insertDoc(String index, String id, Map<String, Object> param) {
         IndexRequest request = EsDocUtils.insertDocRequest(index, param, id);
         IndexResponse indexResponse = execute(() -> EsDocUtils.indexResponse(esClient, request));
         if (!(indexResponse.getResult() == Result.CREATED
@@ -70,7 +70,7 @@ public class EsDocService {
     /**
      * 更新文档。
      */
-    public void updateDoc(String index, String id, Object param) {
+    public void updateDoc(String index, String id, Map<String, Object> param) {
         UpdateResponse updateResponse = execute(() -> EsDocUtils.updateResponse(
                 esClient,
                 EsDocUtils.updateDocRequest(index, id, param)));
@@ -97,20 +97,25 @@ public class EsDocService {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyList();
         }
-        List<QueryBuilder> queryBuilders = new ArrayList<>();
-        for (String id : ids) {
-            queryBuilders.add(QueryBuilders.termQuery("id", id));
-        }
-        SearchResponse searchResponse = execute(() ->
-                EsDocUtils.searchResponse(esClient, index, queryBuilders));
+        QueryBuilder queryBuilder = QueryBuilders.termsQuery("id", ids);
+        SearchSourceBuilder sourceBuilder = SearchSourceBuilder.searchSource()
+                .query(queryBuilder)
+                .size(ids.size());
+        SearchRequest searchRequest = EsDocUtils.searchRequest(index, sourceBuilder);
+        SearchResponse searchResponse = execute(() -> EsDocUtils.searchResponse(esClient, searchRequest));
         List<String> res = new ArrayList<>();
-        for (SearchHit hit : searchResponse.getHits()) {
-            res.add(hit.getSourceAsString());
+        if (searchResponse != null && searchResponse.getHits() != null) {
+            for (SearchHit hit : searchResponse.getHits()) {
+                res.add(hit.getSourceAsString());
+            }
         }
         return res;
     }
 
     public void deleteDocIds(String index, Collection<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
         BulkRequest bulkRequest = EsDocUtils.bulkDeleteIds(index, ids);
         try {
             BulkResponse bulkResponse = EsDocUtils.bulkResponse(esClient, bulkRequest);
@@ -131,6 +136,9 @@ public class EsDocService {
     }
 
     public Map<String, String> searchBool(EsSearchDto boolRequest) {
+        if (boolRequest == null) {
+            throw new BadRequestException("查询请求不能为空");
+        }
         SearchQuery query = boolRequest.getQuery();
         if (!(query instanceof CompoundBoolSearchQuery)) {
             return searchSimple(boolRequest);
@@ -139,6 +147,9 @@ public class EsDocService {
     }
 
     public Map<String, String> searchScore(EsSearchDto scoreRequest) {
+        if (scoreRequest == null) {
+            throw new BadRequestException("查询请求不能为空");
+        }
         SearchQuery query = scoreRequest.getQuery();
         if (!(query instanceof CompoundScoreSearchQuery)) {
             return searchSimple(scoreRequest);
@@ -147,11 +158,14 @@ public class EsDocService {
     }
 
     public Map<String, String> searchSimple(EsSearchDto esSearchDtoDto) {
+        if (esSearchDtoDto == null) {
+            throw new BadRequestException("查询请求不能为空");
+        }
         SearchQuery query = esSearchDtoDto.getQuery();
         if (query == null) {
             throw new BadRequestException("查询条件不能为空");
         }
-        QueryBuilder queryBuilder = esDocSearchUtils.handleQueryBuilders(query, query.getQueryType());
+        QueryBuilder queryBuilder = esDocSearchUtils.handleQueryBuilders(query, query.resolveQueryType());
         return doSearch(esSearchDtoDto, queryBuilder);
     }
 
@@ -179,13 +193,22 @@ public class EsDocService {
         return index;
     }
 
-    public Integer bulkInsertDoc(String index, Collection<?> params) {
-        IndexRequest[] indexRequests = new IndexRequest[params.size()];
-        int count = 0;
-        for (Object param : params) {
-            indexRequests[count++] = EsDocUtils.insertDocRequest(index, param);
+    public Integer bulkInsertDoc(String index, Collection<Map<String, Object>> params) {
+        if (params == null || params.isEmpty()) {
+            return 0;
         }
-        BulkResponse execute = execute(() -> EsDocUtils.bulkResponse(esClient, EsDocUtils.bulkInsertRequest(index, indexRequests)));
+        List<IndexRequest> indexRequests = new ArrayList<>(params.size());
+        for (Map<String, Object> param : params) {
+            if (param == null) {
+                continue;
+            }
+            indexRequests.add(EsDocUtils.insertDocRequest(index, param));
+        }
+        if (indexRequests.isEmpty()) {
+            return 0;
+        }
+        BulkResponse execute = execute(() -> EsDocUtils.bulkResponse(esClient,
+                EsDocUtils.bulkInsertRequest(index, indexRequests)));
         int failed = 0;
         if (execute.hasFailures()) {
             for (BulkItemResponse item : execute.getItems()) {
@@ -201,7 +224,7 @@ public class EsDocService {
             log.error("聚合插入部分失败, total:{}, failed:{}, took:{}ms",
                     execute.getItems().length, failed, execute.getTook().millis());
         }
-        return params.size() - failed;
+        return indexRequests.size() - failed;
     }
 
     @FunctionalInterface
