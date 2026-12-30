@@ -9,7 +9,8 @@ import com.guilu.constant.EsIndexConstants;
 import com.guilu.constants.ResultInfo;
 import com.guilu.domain.Result;
 import com.guilu.enums.LogSourceType;
-import com.guilu.service.impl.AlertEsScanService;
+import com.guilu.scanService.AlertEsScanService;
+import com.guilu.scanService.AlertPrometheusScanService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,8 @@ public class NotificationConfig {
     private EsClient esClient;
     @Resource
     private AlertEsScanService alertEsScanService;
+    @Resource
+    private AlertPrometheusScanService alertPrometheusService;
 
     @Value("${monitor.metrics.log.source:PROMETHEUS}")
     private LogSourceType logSourceType;
@@ -49,11 +52,14 @@ public class NotificationConfig {
         if (logSourceType == null) {
             return;
         }
-        if (logSourceType == LogSourceType.ES) {
-            scanEsMetrics();
-        } else {
-            scanPrometheusMetrics();
-        }
+        dynamicPool.execute(()->{
+            if (logSourceType == LogSourceType.ES) {
+                scanEsMetrics();
+            } else {
+                scanPrometheusMetrics();
+            }
+        });
+
     }
 
     /**
@@ -75,9 +81,10 @@ public class NotificationConfig {
     }
 
     /**
-     * todo 扫描 Prometheus 中的指标
+     * 扫描 Prometheus 中的指标
      */
     private void scanPrometheusMetrics() {
+        alertPrometheusService.scan();
     }
 
     /**

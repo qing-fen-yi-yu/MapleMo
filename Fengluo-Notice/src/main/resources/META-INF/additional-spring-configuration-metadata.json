@@ -10,6 +10,17 @@
       "type": "java.lang.Long",
       "description": "ES 指标扫描时间窗口（秒），默认 60",
       "defaultValue": 60
+    },
+    {
+      "name": "monitor.metrics.es.scan-size",
+      "type": "java.lang.Integer",
+      "description": "Es指标可最大可扫描的大小",
+      "defaultValue": 1000
+    },
+    {
+      "name": "monitor.metrics.prometheus.url",
+      "type": "java.util.List<java.lang.String>",
+      "description": "prometheus 地址"
     }
   ]
 }
