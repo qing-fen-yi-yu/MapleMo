@@ -1,6 +1,9 @@
 package com.guilu.scanService;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.guilu.DynamicThreadPool.DynamicPool;
+import com.guilu.DynamicThreadPool.DynamicPools;
+import com.guilu.annotation.DynamicThreadPool;
 import com.guilu.domain.po.*;
 import com.guilu.enums.AlertSeverityType;
 import com.guilu.enums.AlertStatus;
@@ -15,8 +18,11 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -27,10 +33,30 @@ public class AlertNoticeService {
     private final IAlertChannelService alertChannelService;
     private final IAlertEventService alertEventService;
     private final IAlertNotificationService alertNotificationService;
+    @DynamicThreadPool("告警通知消息发送线程池")
+    private final DynamicPool alertNoticePool = DynamicPools.ioIntensivePool();
 
     // 获取当前正常的规则
-    public List<AlertRule> getCurActiveRule() {
-        return alertRuleService.getCurActiveRule();
+    public Map<String,List<AlertRule>> getCurActiveRule() {
+        // 拉取告警规则
+        List<AlertRule> rules = alertRuleService.getCurActiveRule();
+        if (rules == null || rules.isEmpty()) {
+            return null;
+        }
+        //进行规则分批
+        return rules.stream()
+                .filter(rule -> rule != null && StringUtils.isNotBlank(rule.getMetricType()))
+                .collect(Collectors.groupingBy(
+                        rule -> rule.getMetricType().trim(),
+                        LinkedHashMap::new,
+                        Collectors.toList()));
+    }
+    public void evaluateRule(List<AlertRule> rules,List<MetricPoint> metricPoints){
+        for (AlertRule rule : rules) {
+            metricPoints.forEach(metricPoint -> {
+                evaluateRule(rule,metricPoint);
+            });
+        }
     }
     // 进行指标与规则评估
     public void evaluateRule(AlertRule rule, MetricPoint point) {
@@ -73,7 +99,7 @@ public class AlertNoticeService {
                 .setCount(nextCount)
                 .setCreatedAt(now);
         alertEventService.save(event);
-        notifyChannels(rule, event, point, now);
+        alertNoticePool.execute(()->notifyChannels(rule, event, point, now));
     }
 
     // 校验区间是否已经发送了告警若已发送成功则根据静默时间静默

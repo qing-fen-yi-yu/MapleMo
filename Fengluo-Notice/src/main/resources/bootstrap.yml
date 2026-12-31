@@ -60,6 +60,10 @@ monitor:
     dynamic:
       enabled: true
   metrics:
+    prometheus:
+      url:
+      - http://120.26.2.254:9090
+      - localhost:9090
     log:
       source: es
 web:

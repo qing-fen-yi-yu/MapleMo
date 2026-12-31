@@ -18,6 +18,7 @@ import com.guilu.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -34,6 +35,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "monitor.metrics.log",havingValue = "ES")
 public class AlertEsScanService {
 
     private final EsClient esClient;
@@ -68,17 +70,7 @@ public class AlertEsScanService {
      */
     public void scan() {
         // 拉取告警规则
-        List<AlertRule> rules = alertNoticeService.getCurActiveRule();
-        if (rules == null || rules.isEmpty()) {
-            return;
-        }
-        //进行规则分批
-        Map<String, List<AlertRule>> rulesByMetric = rules.stream()
-                .filter(rule -> rule != null && StringUtils.isNotBlank(rule.getMetricType()))
-                .collect(Collectors.groupingBy(
-                        rule -> rule.getMetricType().trim(),
-                        LinkedHashMap::new,
-                        Collectors.toList()));
+        Map<String, List<AlertRule>> rulesByMetric = alertNoticeService.getCurActiveRule();
         if (rulesByMetric.isEmpty()) {
             return;
         }
